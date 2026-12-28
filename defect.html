@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>中華工程 雲宇宙專案 — 缺失改善追蹤回覆系統</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263449;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --status-todo: #ef4444;
+      --status-review: #0ea5e9;
+      --status-done: #10b981;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 56px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 12px 14px; }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 10px 14px;
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand h1 { font-size: 1.05rem; margin: 0; font-weight: 800; letter-spacing: 0.3px; }
+    .brand .sub { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
+
+    .deadline-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45);
+    }
+    .sync-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+      background: #334155; color: #e2e8f0;
+    }
+    .sync-badge.online { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+    .sync-badge.local { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+    .sync-badge.offline { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .role-pill {
+      padding: 5px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      background: #334155; color: #e2e8f0;
+    }
+    .role-pill.worker { background: rgba(14,165,233,0.2); color: #38bdf8; border: 1px solid rgba(14,165,233,0.4); }
+    .role-pill.admin { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+
+    button, a.btn-link {
+      cursor: pointer; border: none; border-radius: 10px; font-family: inherit;
+      font-weight: 600; font-size: 0.86rem; padding: 8px 13px; transition: 0.15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none;
+    }
+    button:active, a.btn-link:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #334155; color: #f1f5f9; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+
+    /* Admin Toolbar */
+    .admin-panel {
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.35);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin: 12px 0;
+    }
+    .admin-panel h3 { margin: 0 0 8px 0; font-size: 0.92rem; color: #fbbf24; }
+    .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Summary Cards */
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin: 14px 0;
+    }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .stat-card .label { font-size: 0.78rem; color: var(--muted); }
+    .stat-card .value { font-size: 1.5rem; font-weight: 800; margin: 2px 0; }
+    .stat-card .bar { height: 6px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .stat-card .bar > span { display: block; height: 100%; background: var(--status-done); transition: width 0.3s; }
+
+    /* Quick Category Tabs */
+    .cat-tabs {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .cat-tab {
+      flex: 1 1 110px;
+      background: var(--card); color: #cbd5e1; border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 12px; font-size: 0.86rem; font-weight: 700;
+    }
+    .cat-tab.active {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.28);
+    }
+
+    /* Filters */
+    .filters {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .filters select, .filters input[type="text"] {
+      background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 11px; font-size: 0.88rem; font-family: inherit;
+      flex: 1 1 130px; min-width: 110px;
+    }
+    .filter-count { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+
+    /* Defect Cards */
+    .defect-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+    .defect-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      border-left: 5px solid var(--status-todo);
+    }
+    .defect-card[data-status="待改善"] { border-left-color: var(--status-todo); }
+    .defect-card[data-status="已改善/待複查"] { border-left-color: var(--status-review); }
+    .defect-card[data-status="複查合格"] { border-left-color: var(--status-done); }
+
+    .d-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .d-title { font-size: 1.02rem; font-weight: 800; color: #fff; }
+    .d-num {
+      display: inline-block; background: #0f172a; color: #fbbf24; border: 1px solid var(--border);
+      border-radius: 8px; padding: 1px 7px; font-size: 0.78rem; margin-right: 6px; font-weight: 800;
+    }
+    .d-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+    .tag {
+      font-size: 0.72rem; padding: 2px 7px; border-radius: 6px;
+      background: #0f172a; color: #cbd5e1; border: 1px solid var(--border);
+    }
+    .status-badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      white-space: nowrap; color: #fff;
+    }
+    .bg-todo { background: var(--status-todo); }
+    .bg-review { background: var(--status-review); }
+    .bg-done { background: var(--status-done); }
+
+    /* Before / After Photo Columns */
+    .ba-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ba-box {
+      background: rgba(15,23,42,0.6); border: 1px solid rgba(51,65,85,0.8);
+      border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .ba-label {
+      font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between;
+    }
+    .ba-label.before { color: #fca5a5; }
+    .ba-label.after { color: #6ee7b7; }
+    .photo-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+    .photo-thumb-wrap {
+      position: relative; width: 64px; height: 64px; border-radius: 7px; overflow: hidden;
+      border: 1px solid var(--border); background: #020617; flex-shrink: 0;
+    }
+    .photo-thumb { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+    .photo-del-btn {
+      position: absolute; top: 1px; right: 1px; width: 18px; height: 18px; padding: 0;
+      border-radius: 999px; font-size: 0.68rem; background: rgba(220,38,38,0.92); color: #fff;
+    }
+    .ba-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ba-actions button { padding: 5px 8px; font-size: 0.72rem; border-radius: 7px; flex: 1; }
+
+    /* Status buttons */
+    .status-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .status-btn {
+      padding: 8px 6px; font-size: 0.78rem; border-radius: 9px;
+      background: #0f172a; color: #cbd5e1; border: 1px solid var(--border);
+    }
+    .status-btn.active.s-todo { background: var(--status-todo); color: #fff; border-color: var(--status-todo); }
+    .status-btn.active.s-review { background: var(--status-review); color: #fff; border-color: var(--status-review); }
+    .status-btn.active.s-done { background: var(--status-done); color: #fff; border-color: var(--status-done); }
+
+    .quick-notes { display: flex; gap: 5px; flex-wrap: wrap; }
+    .qnote-btn {
+      padding: 3px 8px; font-size: 0.72rem; border-radius: 999px;
+      background: #0f172a; color: #94a3b8; border: 1px solid var(--border);
+    }
+    .qnote-btn:hover { color: #fff; border-color: var(--primary); }
+    .note-row { display: flex; gap: 6px; }
+    .note-input {
+      flex: 1; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.84rem; font-family: inherit;
+    }
+    .note-view {
+      font-size: 0.82rem; color: #e2e8f0; background: #0f172a;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(51,65,85,0.7);
+    }
+    .d-meta {
+      font-size: 0.74rem; color: var(--muted);
+      display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      border-top: 1px solid rgba(51,65,85,0.6); padding-top: 6px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.78);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      width: 100%; max-width: 440px; padding: 20px; max-height: 90vh; overflow-y: auto;
+    }
+    .modal.modal-lg { max-width: 680px; }
+    .modal h2 { margin: 0 0 12px 0; font-size: 1.1rem; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; font-family: inherit;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .lightbox-img { width: 100%; max-height: 68vh; object-fit: contain; border-radius: 10px; background: #020617; display: block; margin-bottom: 8px; }
+    .lightbox-meta { font-size: 0.8rem; color: var(--muted); text-align: center; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; border: 1px solid var(--primary);
+      padding: 10px 18px; border-radius: 999px; font-size: 0.86rem; font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s; z-index: 200; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    /* Print Report Table (Matches Original Word Form) */
+    #printReport { display: none; }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; padding: 0; font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+      header, main, .modal-backdrop, #toast { display: none !important; }
+      #printReport { display: block !important; width: 100%; }
+      .pr-title { text-align: center; font-size: 18px; font-weight: 800; margin-bottom: 6px; letter-spacing: 0.5px; }
+      table.pr-meta-tbl { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: -1px; }
+      table.pr-meta-tbl td { border: 1px solid #000; padding: 5px 8px; }
+      table.pr-meta-tbl .m-lbl { background: #f1f5f9 !important; font-weight: 700; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      table.pr-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+      table.pr-table th, table.pr-table td { border: 1px solid #000; padding: 5px 6px; vertical-align: middle; word-break: break-word; }
+      table.pr-table tr { page-break-inside: avoid; break-inside: avoid; }
+      table.pr-table th { background: #e2e8f0 !important; font-weight: 700; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pr-img { width: 100%; max-width: 145px; height: 96px; object-fit: cover; display: block; margin: 2px auto; border: 1px solid #ccc; }
+      .pr-placeholder { color: #64748b; text-align: center; font-size: 10px; }
+      .pr-note { margin-top: 8px; font-size: 11px; line-height: 1.5; }
+      .pr-sign { margin-top: 14px; font-size: 12px; display: flex; justify-content: space-between; font-weight: 700; }
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <h1>🚨 雲宇宙專案 — 缺失改善追蹤回覆表（乙B棟）</h1>
+      <div class="sub">
+        <span>檢查日期：115/12/24</span>
+        <span>限期改善日：115/12/31</span>
+        <span id="deadlinePill" class="deadline-pill">計算中...</span>
+        <span id="syncBadge" class="sync-badge local">⏳ 初始化中...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a href="index.html" class="btn-link btn-secondary btn-sm">🏠 回工進系統</a>
+      <span id="rolePill" class="role-pill">👁️ 訪客唯讀</span>
+      <button id="btnWorkerLogin" class="btn-primary btn-sm">👷 師傅登入</button>
+      <button id="btnAdminLogin" class="btn-secondary btn-sm">🔒 管理登入</button>
+      <button id="btnLogout" class="btn-secondary btn-sm hidden">↩️ 登出</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- Admin Toolbar -->
+  <section class="admin-panel hidden" id="adminPanel">
+    <h3>🛠️ 管理者工具列（獨立資料表 defect_tracker）</h3>
+    <div class="admin-actions">
+      <button class="btn-success btn-sm" id="btnExportCsv">📥 匯出 CSV 回覆表</button>
+      <button class="btn-primary btn-sm" id="btnPrintPdf">🖨️ 列印 / 存 PDF（含改善前後照片）</button>
+      <button class="btn-secondary btn-sm" id="btnWorkersModal">👷 管理師傅與密碼</button>
+      <button class="btn-secondary btn-sm" id="btnAdminPwdModal">🔑 修改管理密碼</button>
+    </div>
+  </section>
+
+  <!-- Summary Cards -->
+  <section class="summary-grid">
+    <div class="stat-card">
+      <div class="label">總缺失項數</div>
+      <div class="value" id="statTotal">28</div>
+      <div class="label">中華工程 115/12/24 稽查</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">待改善</div>
+      <div class="value" id="statTodo" style="color:#f87171;">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">已改善 / 待複查</div>
+      <div class="value" id="statReview" style="color:#38bdf8;">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">複查合格</div>
+      <div class="value" id="statDone" style="color:#34d399;">0</div>
+      <div class="bar"><span id="barDone" style="width:0%"></span></div>
+    </div>
+  </section>
+
+  <!-- Category Quick Tabs -->
+  <section class="cat-tabs" id="catTabs">
+    <button type="button" class="cat-tab active" data-cat="ALL">全部類別 (28)</button>
+    <button type="button" class="cat-tab" data-cat="對講機/門口機">📞 對講機/門口機</button>
+    <button type="button" class="cat-tab" data-cat="攝影機">📹 攝影機</button>
+    <button type="button" class="cat-tab" data-cat="陽極鎖">🔐 陽極鎖</button>
+  </section>
+
+  <!-- Filters -->
+  <section class="filters">
+    <select id="filterFloor">
+      <option value="ALL">全部樓層</option>
+    </select>
+    <select id="filterStatus">
+      <option value="ALL">全部狀態</option>
+      <option value="待改善">待改善</option>
+      <option value="已改善/待複查">已改善/待複查</option>
+      <option value="複查合格">複查合格</option>
+    </select>
+    <input type="text" id="filterSearch" placeholder="搜尋項次、樓層、關鍵字（如 12F、陽極鎖）..." />
+    <span class="filter-count" id="filterCount">顯示 28 / 28 項</span>
+  </section>
+
+  <section class="defect-list" id="defectList"></section>
+
+  <!-- Hidden Photo Inputs -->
+  <input type="file" id="cameraPhotoInput" accept="image/*" capture="environment" class="hidden" />
+  <input type="file" id="albumPhotoInput" accept="image/*" multiple class="hidden" />
+</main>
+
+<!-- Print / PDF Area -->
+<div id="printReport"></div>
+
+<!-- Worker Login Modal -->
+<div class="modal-backdrop" id="workerLoginModal">
+  <div class="modal">
+    <h2>👷 師傅登入</h2>
+    <div class="field">
+      <label>選擇師傅（或直接輸入密碼自動辨識）</label>
+      <select id="loginWorkerSelect"></select>
+    </div>
+    <div class="field">
+      <label>輸入個人密碼</label>
+      <input type="password" id="loginWorkerPwd" inputmode="numeric" placeholder="例如：1111" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="workerLoginModal">取消</button>
+      <button class="btn-primary" id="btnConfirmWorkerLogin">登入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Login Modal -->
+<div class="modal-backdrop" id="adminLoginModal">
+  <div class="modal">
+    <h2>🔒 管理者登入</h2>
+    <div class="field">
+      <label>管理密碼（預設 8888）</label>
+      <input type="password" id="loginAdminPwd" inputmode="numeric" placeholder="請輸入管理密碼" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="adminLoginModal">取消</button>
+      <button class="btn-warning" id="btnConfirmAdminLogin">解鎖管理模式</button>
+    </div>
+  </div>
+</div>
+
+<!-- Photo Lightbox -->
+<div class="modal-backdrop" id="photoModal">
+  <div class="modal modal-lg">
+    <h2 id="photoModalTitle">現場照片</h2>
+    <img id="lightboxImg" class="lightbox-img" src="" alt="現場照片" />
+    <div id="lightboxMeta" class="lightbox-meta"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="photoModal">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Workers Modal -->
+<div class="modal-backdrop" id="workersModal">
+  <div class="modal">
+    <h2>👷 管理師傅與個人密碼</h2>
+    <div id="workersListContainer"></div>
+    <hr style="border-color:var(--border);margin:14px 0;" />
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="newWorkerName" placeholder="新師傅姓名" style="flex:1;min-width:120px;background:#0f172a;color:#fff;border:1px solid var(--border);border-radius:10px;padding:9px;" />
+      <input type="text" id="newWorkerPwd" inputmode="numeric" placeholder="密碼" style="width:110px;background:#0f172a;color:#fff;border:1px solid var(--border);border-radius:10px;padding:9px;" />
+      <button class="btn-primary btn-sm" id="btnAddWorker">＋ 新增</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="workersModal">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Password Modal -->
+<div class="modal-backdrop" id="adminPwdModal">
+  <div class="modal">
+    <h2>🔑 修改管理密碼</h2>
+    <div class="field">
+      <label>新管理密碼</label>
+      <input type="text" id="newAdminPwdInput" inputmode="numeric" placeholder="請輸入新密碼" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="adminPwdModal">取消</button>
+      <button class="btn-primary" id="btnSaveAdminPwd">儲存密碼</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+  const firebaseConfig = {
+    apiKey: "AIzaSyCiDO8Bw8EywKNqS9wnLQla7Dp-pfGx9hI",
+    authDomain: "ai-business-park.firebaseapp.com",
+    projectId: "ai-business-park",
+    storageBucket: "ai-business-park.firebasestorage.app",
+    messagingSenderId: "498172074302",
+    appId: "1:498172074302:web:8c76b35c64945d1fdcf46f",
+    measurementId: "G-4HW13CVPZ5"
+  };
+
+  // 中華工程 雲宇宙專案 28 項缺失清單 (115/12/24)
+  const DEFECTS = [
+    { id: 1, floor: "2F", cat: "對講機/門口機", desc: "乙B棟2F對講機待安裝" },
+    { id: 2, floor: "2F", cat: "攝影機", desc: "乙B棟2F攝影機待安裝" },
+    { id: 3, floor: "3F", cat: "對講機/門口機", desc: "乙B棟3F對講機待安裝" },
+    { id: 4, floor: "3F", cat: "攝影機", desc: "乙B棟3F攝影機待安裝" },
+    { id: 5, floor: "4F", cat: "對講機/門口機", desc: "乙B棟4F對講機待安裝" },
+    { id: 6, floor: "4F", cat: "攝影機", desc: "乙B棟4F攝影機待安裝" },
+    { id: 7, floor: "5F", cat: "對講機/門口機", desc: "乙B棟5F對講機待安裝" },
+    { id: 8, floor: "5F", cat: "攝影機", desc: "乙B棟5F攝影機待安裝" },
+    { id: 9, floor: "6F", cat: "對講機/門口機", desc: "乙B棟6F對講機待安裝" },
+    { id: 10, floor: "6F", cat: "攝影機", desc: "乙B棟6F攝影機待安裝" },
+    { id: 11, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7FB2戶對講機保護失效" },
+    { id: 12, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7F對講機待安裝" },
+    { id: 13, floor: "8F", cat: "攝影機", desc: "乙B棟8F攝影機待安裝" },
+    { id: 14, floor: "8F", cat: "對講機/門口機", desc: "乙B棟8F對講機待安裝" },
+    { id: 15, floor: "9F", cat: "攝影機", desc: "乙B棟9F攝影機待安裝" },
+    { id: 16, floor: "9F", cat: "對講機/門口機", desc: "乙B棟9F對講機待安裝" },
+    { id: 17, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部緊急對講機待安裝" },
+    { id: 18, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部門口機待安裝" },
+    { id: 19, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F對講機待安裝" },
+    { id: 20, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F對講機待安裝" },
+    { id: 21, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F全部門口機待安裝" },
+    { id: 22, floor: "12F", cat: "陽極鎖", desc: "乙B棟12FB1戶陽極鎖-坎縫前保護不足" },
+    { id: 23, floor: "12F", cat: "攝影機", desc: "乙B棟12F攝影機待安裝" },
+    { id: 24, floor: "9F", cat: "陽極鎖", desc: "乙B棟9FB2戶陽極鎖-未穿線" },
+    { id: 25, floor: "12F", cat: "陽極鎖", desc: "乙B棟12FB5戶陽極鎖-坎縫前保護不足" },
+    { id: 26, floor: "8F", cat: "陽極鎖", desc: "乙B棟8FB1戶陽極鎖-待安裝-坎縫前保護不足" },
+    { id: 27, floor: "4F", cat: "陽極鎖", desc: "乙B棟4FB6戶陽極鎖-未穿線，未安裝" },
+    { id: 28, floor: "6F", cat: "陽極鎖", desc: "乙B棟6F電器室陽極鎖-螺絲鬆動" }
+  ];
+
+  const STATUSES = ["待改善", "已改善/待複查", "複查合格"];
+  const QUICK_NOTES = ["已安裝完成", "已補保護", "已穿線安裝", "已鎖緊固定", "已測試正常"];
+  const DEFAULT_WORKERS = [
+    { name: "阿詠", pwd: "1111" },
+    { name: "魷魚", pwd: "2222" },
+    { name: "小羊", pwd: "3333" },
+    { name: "阿儒", pwd: "4444" },
+    { name: "阿翔", pwd: "5555" }
+  ];
+
+  const LOCAL_KEY = "defect_tracker_local_v1";
+  const LOCAL_PHOTOS_KEY = "defect_photos_local_v1";
+  let state = {
+    records: {},
+    workers: [...DEFAULT_WORKERS],
+    adminPwd: "8888"
+  };
+  let photosMap = {}; // key: "item_<id>_before" | "item_<id>_after"
+  let activeCat = "ALL";
+  let auth = { role: "guest", workerName: "" };
+  let db = null, fbModule = null, fbDocRef = null;
+  let pendingPhoto = null; // { id, side: "before"|"after" }
+
+  const $ = id => document.getElementById(id);
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+  }
+  function nowStr() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function rocDateStr() {
+    const d = new Date();
+    return `${d.getFullYear()-1911}/${d.getMonth()+1}/${d.getDate()}`;
+  }
+  function updateDeadlinePill() {
+    const due = new Date("2026-12-31T23:59:59+08:00");
+    const diffDays = Math.ceil((due - Date.now()) / (24*60*60*1000));
+    const el = $("deadlinePill");
+    if (diffDays > 0) el.textContent = `⏳ 剩 ${diffDays} 天到期`;
+    else if (diffDays === 0) el.textContent = `⚠️ 今日到期`;
+    else el.textContent = `❗ 已逾期 ${Math.abs(diffDays)} 天`;
+  }
+  function saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch(e){} }
+  function saveLocalPhotos() { try { localStorage.setItem(LOCAL_PHOTOS_KEY, JSON.stringify(photosMap)); } catch(e){} }
+  function loadLocal() {
+    try {
+      const r = localStorage.getItem(LOCAL_KEY);
+      if (r) {
+        const p = JSON.parse(r);
+        state.records = p.records || {};
+        state.workers = Array.isArray(p.workers) && p.workers.length ? p.workers : [...DEFAULT_WORKERS];
+        state.adminPwd = p.adminPwd || "8888";
+      }
+      const pr = localStorage.getItem(LOCAL_PHOTOS_KEY);
+      if (pr) photosMap = JSON.parse(pr) || {};
+    } catch(e){}
+  }
+  function getRec(id) {
+    return state.records[`d_${id}`] || { status: "待改善", note: "", doneDate: "", worker: "", updatedAt: "", reviewDate: "" };
+  }
+  function photoKey(id, side) { return `d_${id}_${side}`; }
+
+  function populateFloorFilter() {
+    const floors = [...new Set(DEFECTS.map(d => d.floor))].sort((a,b) => parseInt(a) - parseInt(b));
+    $("filterFloor").innerHTML = `<option value="ALL">全部樓層</option>` +
+      floors.map(f => `<option value="${f}">${f}</option>`).join("");
+  }
+
+  function getFiltered() {
+    const f = $("filterFloor").value;
+    const s = $("filterStatus").value;
+    const q = $("filterSearch").value.trim().toUpperCase();
+    return DEFECTS.filter(d => {
+      if (activeCat !== "ALL" && d.cat !== activeCat) return false;
+      if (f !== "ALL" && d.floor !== f) return false;
+      const rec = getRec(d.id);
+      if (s !== "ALL" && rec.status !== s) return false;
+      if (q && !`${d.id} ${d.floor} ${d.cat} ${d.desc} ${rec.note}`.toUpperCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function compressImage(file, maxSide = 900, quality = 0.7, watermarkLines = null) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSide) { h = Math.round(h * maxSide / w); w = maxSide; }
+          else if (h >= w && h > maxSide) { w = Math.round(w * maxSide / h); h = maxSide; }
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          if (Array.isArray(watermarkLines) && watermarkLines.length) {
+            const fontSize = Math.max(14, Math.round(Math.min(w, h) * 0.036));
+            const lh = Math.round(fontSize * 1.35);
+            const px = Math.round(fontSize * 0.75);
+            const py = Math.round(fontSize * 0.55);
+            const barH = py * 2 + lh * watermarkLines.length;
+            ctx.fillStyle = "rgba(15, 23, 42, 0.74)";
+            ctx.fillRect(0, h - barH, w, barH);
+            ctx.font = `700 ${fontSize}px -apple-system, "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+            ctx.fillStyle = "#f8fafc";
+            ctx.textBaseline = "top";
+            watermarkLines.forEach((line, i) => ctx.fillText(line, px, h - barH + py + i * lh));
+          }
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function initFirebase() {
+    loadLocal();
+    updateDeadlinePill();
+    populateFloorFilter();
+    renderAll();
+    const badge = $("syncBadge");
+    try {
+      const [{ initializeApp }, firestore] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js")
+      ]);
+      fbModule = firestore;
+      const app = initializeApp(firebaseConfig);
+      db = firestore.getFirestore(app);
+      try { await firestore.enableIndexedDbPersistence(db); } catch(e){}
+
+      // 獨立 Firebase 集合：defect_tracker / defect_photos（完全不碰原本的 b5f_tracker）
+      fbDocRef = firestore.doc(db, "defect_tracker", "main_state");
+      firestore.onSnapshot(fbDocRef, { includeMetadataChanges: true }, snap => {
+        if (snap.exists()) {
+          const data = snap.data();
+          state.records = data.records || {};
+          state.workers = Array.isArray(data.workers) && data.workers.length ? data.workers : [...DEFAULT_WORKERS];
+          state.adminPwd = data.adminPwd || "8888";
+          saveLocal();
+        } else {
+          firestore.setDoc(fbDocRef, state).catch(() => {});
+        }
+        const fromCache = snap.metadata.fromCache;
+        badge.className = fromCache ? "sync-badge local" : "sync-badge online";
+        badge.textContent = fromCache ? "🟡 離線快取中" : "🟢 即時同步中";
+        renderAll();
+      }, () => {
+        badge.className = "sync-badge offline";
+        badge.textContent = "🔴 雲端連線失敗";
+      });
+
+      const pCol = firestore.collection(db, "defect_photos");
+      firestore.onSnapshot(pCol, snap => {
+        const next = {};
+        snap.forEach(d => {
+          const items = d.data()?.items;
+          if (Array.isArray(items) && items.length) next[d.id] = items;
+        });
+        photosMap = next;
+        saveLocalPhotos();
+        renderList();
+      }, () => {});
+    } catch (err) {
+      badge.className = "sync-badge offline";
+      badge.textContent = "🔴 本機模式";
+    }
+  }
+
+  async function updateRecord(id, patch) {
+    const k = `d_${id}`;
+    const prev = getRec(id);
+    const nextStatus = patch.status !== undefined ? patch.status : prev.status;
+    const next = {
+      ...prev,
+      ...patch,
+      status: nextStatus,
+      doneDate: nextStatus === "已改善/待複查" && !prev.doneDate ? rocDateStr() : (patch.doneDate !== undefined ? patch.doneDate : prev.doneDate),
+      reviewDate: nextStatus === "複查合格" ? rocDateStr() : prev.reviewDate,
+      worker: auth.role === "admin" ? "管理者" : auth.workerName,
+      updatedAt: nowStr()
+    };
+    state.records[k] = next;
+    saveLocal();
+    renderAll();
+    if (fbDocRef && fbModule) {
+      try { await fbModule.setDoc(fbDocRef, { records: { [k]: next } }, { merge: true }); } catch(e){ showToast("已暫存本機"); }
+    }
+  }
+
+  async function savePhotos(pKey, items) {
+    if (items.length) photosMap[pKey] = items;
+    else delete photosMap[pKey];
+    saveLocalPhotos();
+    renderList();
+    if (db && fbModule) {
+      try { await fbModule.setDoc(fbModule.doc(db, "defect_photos", pKey), { items }); } catch(e){ showToast("照片同步失敗，暫存本機"); }
+    }
+  }
+
+  async function persistFullState() {
+    saveLocal();
+    renderAll();
+    if (fbDocRef && fbModule) {
+      try { await fbModule.setDoc(fbDocRef, state); } catch(e){ showToast("同步失敗"); }
+    }
+  }
+
+  function renderHeader() {
+    const pill = $("rolePill");
+    if (auth.role === "guest") {
+      pill.className = "role-pill"; pill.textContent = "👁️ 訪客唯讀";
+      $("btnWorkerLogin").classList.remove("hidden"); $("btnAdminLogin").classList.remove("hidden");
+      $("btnLogout").classList.add("hidden"); $("adminPanel").classList.add("hidden");
+    } else if (auth.role === "worker") {
+      pill.className = "role-pill worker"; pill.textContent = `👷 ${auth.workerName}`;
+      $("btnWorkerLogin").classList.add("hidden"); $("btnAdminLogin").classList.add("hidden");
+      $("btnLogout").classList.remove("hidden"); $("adminPanel").classList.add("hidden");
+    } else {
+      pill.className = "role-pill admin"; pill.textContent = "🔒 管理者";
+      $("btnWorkerLogin").classList.add("hidden"); $("btnAdminLogin").classList.add("hidden");
+      $("btnLogout").classList.remove("hidden"); $("adminPanel").classList.remove("hidden");
+    }
+  }
+
+  function renderSummary() {
+    let todo = 0, review = 0, done = 0;
+    DEFECTS.forEach(d => {
+      const s = getRec(d.id).status;
+      if (s === "複查合格") done++;
+      else if (s === "已改善/待複查") review++;
+      else todo++;
+    });
+    const pct = Math.round(((review + done) / DEFECTS.length) * 100);
+    $("statTotal").textContent = DEFECTS.length;
+    $("statTodo").textContent = todo;
+    $("statReview").textContent = review;
+    $("statDone").textContent = `${done} (${Math.round(done/DEFECTS.length*100)}%)`;
+    $("barDone").style.width = `${pct}%`;
+
+    $("catTabs").querySelectorAll(".cat-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.cat === activeCat);
+    });
+  }
+
+  function renderList() {
+    const list = getFiltered();
+    $("filterCount").textContent = `顯示 ${list.length} / ${DEFECTS.length} 項`;
+    const canEdit = auth.role === "worker" || auth.role === "admin";
+    const isAdmin = auth.role === "admin";
+
+    $("defectList").innerHTML = list.map(d => {
+      const rec = getRec(d.id);
+      const badgeCls = rec.status === "複查合格" ? "bg-done" : (rec.status === "已改善/待複查" ? "bg-review" : "bg-todo");
+      const bKey = photoKey(d.id, "before");
+      const aKey = photoKey(d.id, "after");
+      const bPhotos = photosMap[bKey] || [];
+      const aPhotos = photosMap[aKey] || [];
+
+      const renderPhotoBox = (side, label, cls, pKey, arr) => `
+        <div class="ba-box">
+          <div class="ba-label ${cls}">
+            <span>${label} (${arr.length})</span>
+          </div>
+          ${arr.length ? `<div class="photo-grid">${arr.map((p,i) => `
+            <div class="photo-thumb-wrap">
+              <img class="photo-thumb" src="${p.dataUrl}" data-action="view-photo" data-pkey="${pKey}" data-idx="${i}" data-id="${d.id}" />
+              ${canEdit ? `<button class="photo-del-btn" data-action="del-photo" data-pkey="${pKey}" data-idx="${i}">×</button>` : ""}
+            </div>`).join("")}</div>` : `<div style="font-size:0.72rem;color:var(--muted);">尚無照片</div>`}
+          ${canEdit ? `<div class="ba-actions">
+            <button class="btn-primary" data-action="take-photo" data-id="${d.id}" data-side="${side}">📷 拍照</button>
+            <button class="btn-secondary" data-action="pick-album" data-id="${d.id}" data-side="${side}">🖼️ 相簿</button>
+          </div>` : ""}
+        </div>
+      `;
+
+      const controls = canEdit ? `
+        <div class="status-btns">
+          <button class="status-btn s-todo ${rec.status === "待改善" ? "active" : ""}" data-action="set-status" data-id="${d.id}" data-status="待改善">待改善</button>
+          <button class="status-btn s-review ${rec.status === "已改善/待複查" ? "active" : ""}" data-action="set-status" data-id="${d.id}" data-status="已改善/待複查">已改善</button>
+          <button class="status-btn s-done ${rec.status === "複查合格" ? "active" : ""}" data-action="set-status" data-id="${d.id}" data-status="複查合格" ${!isAdmin ? 'title="管理者/工務所複查專用"' : ""}>複查合格</button>
+        </div>
+        <div class="quick-notes">
+          ${QUICK_NOTES.map(n => `<button type="button" class="qnote-btn" data-action="qnote" data-id="${d.id}" data-text="${n}">${n}</button>`).join("")}
+        </div>
+        <div class="note-row">
+          <input type="text" class="note-input" data-note-input="${d.id}" value="${escapeHtml(rec.note)}" placeholder="廠商回覆改善說明..." />
+          <button class="btn-secondary btn-sm" data-action="save-note" data-id="${d.id}">存說明</button>
+        </div>
+      ` : (rec.note ? `<div class="note-view">📝 改善說明：${escapeHtml(rec.note)}</div>` : "");
+
+      return `
+        <article class="defect-card" data-status="${rec.status}">
+          <div class="d-head">
+            <div>
+              <div class="d-title"><span class="d-num">#${d.id}</span>${escapeHtml(d.desc)}</div>
+              <div class="d-tags">
+                <span class="tag">${d.floor}</span>
+                <span class="tag">${d.cat}</span>
+                ${rec.doneDate ? `<span class="tag" style="color:#38bdf8;">完成：${rec.doneDate}</span>` : ""}
+              </div>
+            </div>
+            <span class="status-badge ${badgeCls}">${rec.status}</span>
+          </div>
+          <div class="ba-grid">
+            ${renderPhotoBox("before", "改善前", "before", bKey, bPhotos)}
+            ${renderPhotoBox("after", "改善後", "after", aKey, aPhotos)}
+          </div>
+          ${controls}
+          <div class="d-meta">
+            <span>人員：${rec.worker || "—"}</span>
+            <span>更新：${rec.updatedAt || "尚未回覆"}</span>
+          </div>
+        </article>
+      `;
+    }).join("") || `<div style="color:var(--muted);padding:20px;">沒有符合條件的缺失項目</div>`;
+  }
+
+  function renderAll() { renderHeader(); renderSummary(); renderList(); }
+
+  const openModal = id => $(id).classList.add("show");
+  const closeModal = id => $(id).classList.remove("show");
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.close)));
+
+  $("catTabs").addEventListener("click", e => {
+    const b = e.target.closest(".cat-tab[data-cat]");
+    if (!b) return;
+    activeCat = b.dataset.cat;
+    renderSummary(); renderList();
+  });
+  ["filterFloor","filterStatus"].forEach(id => $(id).addEventListener("change", renderList));
+  $("filterSearch").addEventListener("input", renderList);
+
+  $("defectList").addEventListener("click", async e => {
+    const t = e.target.closest("[data-action]");
+    if (!t) return;
+    const act = t.dataset.action;
+
+    if (act === "view-photo") {
+      const pKey = t.dataset.pkey, idx = Number(t.dataset.idx), id = Number(t.dataset.id);
+      const p = (photosMap[pKey] || [])[idx];
+      if (!p) return;
+      const d = DEFECTS.find(x => x.id === id);
+      const sideText = pKey.endsWith("_before") ? "改善前" : "改善後";
+      $("photoModalTitle").textContent = d ? `#${d.id} ${d.desc}（${sideText}）` : "現場照片";
+      $("lightboxImg").src = p.dataUrl;
+      $("lightboxMeta").textContent = `人員：${p.by || "—"} ｜ 時間：${p.at || "—"}`;
+      openModal("photoModal");
+      return;
+    }
+    if (auth.role === "guest") return showToast("請先登入施工模式");
+
+    const id = Number(t.dataset.id);
+    if (act === "set-status") {
+      const st = t.dataset.status;
+      if (st === "複查合格" && auth.role !== "admin") return showToast("僅管理者/工務所可標記複查合格");
+      await updateRecord(id, { status: st });
+      showToast(`#${id} 已更新為「${st}」`);
+    } else if (act === "qnote") {
+      const inp = $("defectList").querySelector(`input[data-note-input="${id}"]`);
+      if (inp) { inp.value = t.dataset.text; }
+      await updateRecord(id, { note: t.dataset.text });
+      showToast("已儲存快速說明");
+    } else if (act === "save-note") {
+      const inp = $("defectList").querySelector(`input[data-note-input="${id}"]`);
+      await updateRecord(id, { note: inp ? inp.value.trim() : "" });
+      showToast("已儲存改善說明");
+    } else if (act === "take-photo") {
+      pendingPhoto = { id, side: t.dataset.side };
+      $("cameraPhotoInput").value = "";
+      $("cameraPhotoInput").click();
+    } else if (act === "pick-album") {
+      pendingPhoto = { id, side: t.dataset.side };
+      $("albumPhotoInput").value = "";
+      $("albumPhotoInput").click();
+    } else if (act === "del-photo") {
+      if (!confirm("確定刪除這張照片？")) return;
+      const pKey = t.dataset.pkey, idx = Number(t.dataset.idx);
+      const list = [...(photosMap[pKey] || [])];
+      list.splice(idx, 1);
+      await savePhotos(pKey, list);
+      showToast("已刪除照片");
+    }
+  });
+
+  async function handleFiles(files, isCamera) {
+    if (!files.length || !pendingPhoto) return;
+    const { id, side } = pendingPhoto;
+    const pKey = photoKey(id, side);
+    const existing = [...(photosMap[pKey] || [])];
+    const allowed = files.slice(0, Math.max(0, 4 - existing.length));
+    if (!allowed.length) return showToast("單欄最多 4 張照片");
+
+    showToast(isCamera ? "正在加浮水印並上傳..." : "正在壓縮並上傳...");
+    const by = auth.role === "admin" ? "管理者" : auth.workerName;
+    const at = nowStr();
+    const d = DEFECTS.find(x => x.id === id);
+    const sideText = side === "before" ? "改善前" : "改善後";
+    const wmLines = isCamera ? [
+      `#${id} ${d ? d.desc : ""}【${sideText}】`,
+      `時間：${at} ｜ 人員：${by}`
+    ] : null;
+    try {
+      for (const f of allowed) {
+        const dataUrl = await compressImage(f, 900, 0.72, wmLines);
+        existing.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2,5)}`, dataUrl, by, at });
+      }
+      await savePhotos(pKey, existing);
+      showToast(`已上傳 ${allowed.length} 張${sideText}照片`);
+    } catch(e) { showToast("讀取圖片失敗"); }
+  }
+  $("cameraPhotoInput").addEventListener("change", e => handleFiles(Array.from(e.target.files || []), true));
+  $("albumPhotoInput").addEventListener("change", e => handleFiles(Array.from(e.target.files || []), false));
+
+  // Auth
+  $("btnWorkerLogin").addEventListener("click", () => {
+    $("loginWorkerSelect").innerHTML = `<option value="">-- 依密碼自動辨識 --</option>` +
+      state.workers.map(w => `<option value="${escapeHtml(w.name)}">${escapeHtml(w.name)}</option>`).join("");
+    $("loginWorkerPwd").value = "";
+    openModal("workerLoginModal");
+  });
+  $("btnConfirmWorkerLogin").addEventListener("click", () => {
+    const sn = $("loginWorkerSelect").value, pwd = $("loginWorkerPwd").value.trim();
+    const f = sn ? state.workers.find(w => w.name === sn && w.pwd === pwd) : state.workers.find(w => w.pwd === pwd);
+    if (!f) return showToast("密碼錯誤");
+    auth = { role: "worker", workerName: f.name };
+    closeModal("workerLoginModal"); renderAll(); showToast(`歡迎 ${f.name}`);
+  });
+  $("btnAdminLogin").addEventListener("click", () => { $("loginAdminPwd").value = ""; openModal("adminLoginModal"); });
+  $("btnConfirmAdminLogin").addEventListener("click", () => {
+    if ($("loginAdminPwd").value.trim() !== state.adminPwd) return showToast("管理密碼錯誤");
+    auth = { role: "admin", workerName: "管理者" };
+    closeModal("adminLoginModal"); renderAll(); showToast("已解鎖管理模式");
+  });
+  $("btnLogout").addEventListener("click", () => { auth = { role: "guest", workerName: "" }; renderAll(); showToast("已登出"); });
+
+  // Export CSV
+  $("btnExportCsv").addEventListener("click", () => {
+    const header = ["項次","樓層","類別","位置/情形說明","目前狀態","改善說明","完成日期","改善前照片數","改善後照片數","回覆人員","更新時間"];
+    const rows = DEFECTS.map(d => {
+      const r = getRec(d.id);
+      const bCnt = (photosMap[photoKey(d.id,"before")] || []).length;
+      const aCnt = (photosMap[photoKey(d.id,"after")] || []).length;
+      return [d.id, d.floor, d.cat, d.desc, r.status, r.note, r.doneDate, bCnt, aCnt, r.worker, r.updatedAt]
+        .map(v => `"${String(v || "").replace(/"/g,'""')}"`).join(",");
+    });
+    const blob = new Blob(["\uFEFF" + [header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `雲宇宙專案_缺失改善回覆表_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    showToast("已匯出 CSV 回覆表");
+  });
+
+  // Print / Save PDF with Before & After Photos
+  $("btnPrintPdf").addEventListener("click", () => {
+    const rowsHtml = DEFECTS.map(d => {
+      const r = getRec(d.id);
+      const bImgs = (photosMap[photoKey(d.id,"before")] || []).slice(0,2).map(p => `<img class="pr-img" src="${p.dataUrl}" />`).join("") || `<div class="pr-placeholder"></div>`;
+      const aImgs = (photosMap[photoKey(d.id,"after")] || []).slice(0,2).map(p => `<img class="pr-img" src="${p.dataUrl}" />`).join("") || `<div class="pr-placeholder">[請貼入改善後照片]</div>`;
+      const chk = r.status === "複查合格"
+        ? "■合格/完成<br>□不合格/未完成"
+        : "□合格/完成<br>□不合格/未完成";
+      const noteHtml = r.note ? `${escapeHtml(r.note)}<br>` : "";
+      const doneDateStr = r.doneDate ? escapeHtml(r.doneDate) : " / ";
+      const revDateStr = r.reviewDate ? escapeHtml(r.reviewDate) : " / / ";
+      return `<tr>
+        <td style="text-align:center;font-weight:700;">${d.id}</td>
+        <td style="text-align:center;">${bImgs}</td>
+        <td>${escapeHtml(d.desc)}</td>
+        <td style="text-align:center;">${aImgs}</td>
+        <td>${noteHtml}完成日期：${doneDateStr}</td>
+        <td style="line-height:1.5;">${chk}<br>日期：${revDateStr}</td>
+      </tr>`;
+    }).join("");
+    $("printReport").innerHTML = `
+      <div class="pr-title">中華工程股份有限公司 雲宇宙專案缺失改善&amp;設備安裝_追蹤回覆表</div>
+      <table class="pr-meta-tbl">
+        <tr>
+          <td class="m-lbl" style="width:12%;">工程名稱</td>
+          <td style="width:24%;">雲宇宙專案</td>
+          <td class="m-lbl" style="width:12%;">檢查日期</td>
+          <td style="width:20%;">115年 12 月 24 日</td>
+          <td class="m-lbl" style="width:12%;">限期改善日</td>
+          <td style="width:20%;">115年 12 月 31 日</td>
+        </tr>
+      </table>
+      <table class="pr-table">
+        <thead><tr>
+          <th style="width:5%;">項目</th>
+          <th style="width:18%;">照片(改善前)</th>
+          <th style="width:23%;">位置、情形說明(棟別/樓層/區域)</th>
+          <th style="width:18%;">廠商回覆完成照片(改善後)</th>
+          <th style="width:19%;">廠商回覆改善說明與日期</th>
+          <th style="width:17%;">複查結果(工務所)</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="pr-note">
+        備註：1. 請承攬廠商於限期改善日內完成缺失改善，並附上改善後同角度照片及文字說明回覆工務所複查。 2. 本表如不敷使用請自行增列。
+      </div>
+      <div class="pr-sign">
+        <span>工務所主任：_______________</span>
+        <span>複查工程師：_______________</span>
+        <span>品管人員：_______________</span>
+        <span>承攬廠商代表：_______________</span>
+      </div>
+    `;
+    setTimeout(() => window.print(), 200);
+  });
+
+  // Workers Management
+  function renderWorkersModal() {
+    $("workersListContainer").innerHTML = state.workers.map((w,i) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#0f172a;padding:8px 10px;border-radius:10px;margin-bottom:6px;border:1px solid var(--border);">
+        <span style="font-weight:700;">${escapeHtml(w.name)}</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="text" data-wpwd="${i}" value="${escapeHtml(w.pwd)}" style="width:84px;background:#1e293b;color:#fff;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-family:monospace;" />
+          <button class="btn-primary btn-sm" data-save-wpwd="${i}">存</button>
+          <button class="btn-danger btn-sm" data-del-w="${i}">刪</button>
+        </div>
+      </div>`).join("");
+  }
+  $("btnWorkersModal").addEventListener("click", () => { renderWorkersModal(); openModal("workersModal"); });
+  $("workersListContainer").addEventListener("click", async e => {
+    const s = e.target.closest("button[data-save-wpwd]");
+    if (s) {
+      const i = Number(s.dataset.saveWpwd);
+      const val = $("workersListContainer").querySelector(`input[data-wpwd="${i}"]`).value.trim();
+      if (!val) return showToast("密碼不能為空");
+      state.workers[i].pwd = val; renderWorkersModal(); await persistFullState(); showToast("已更新密碼"); return;
+    }
+    const d = e.target.closest("button[data-del-w]");
+    if (d) { state.workers.splice(Number(d.dataset.delW), 1); renderWorkersModal(); await persistFullState(); showToast("已刪除"); }
+  });
+  $("btnAddWorker").addEventListener("click", async () => {
+    const n = $("newWorkerName").value.trim(), p = $("newWorkerPwd").value.trim();
+    if (!n || !p) return showToast("請填寫姓名與密碼");
+    state.workers.push({ name: n, pwd: p });
+    $("newWorkerName").value = ""; $("newWorkerPwd").value = "";
+    renderWorkersModal(); await persistFullState(); showToast(`已新增 ${n}`);
+  });
+  $("btnAdminPwdModal").addEventListener("click", () => { $("newAdminPwdInput").value = state.adminPwd; openModal("adminPwdModal"); });
+  $("btnSaveAdminPwd").addEventListener("click", async () => {
+    const p = $("newAdminPwdInput").value.trim();
+    if (!p) return showToast("密碼不能為空");
+    state.adminPwd = p; closeModal("adminPwdModal"); await persistFullState(); showToast("已更新管理密碼");
+  });
+
+  initFirebase();
+</script>
+</body>
+</html>
