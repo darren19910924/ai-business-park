@@ -462,6 +462,53 @@
     }
     #toast.show { opacity: 1; }
 
+
+    /* AI Assistant Floating Button & Modal */
+    .ai-fab {
+      position: fixed;
+      right: 16px;
+      bottom: 18px;
+      z-index: 90;
+      background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(37,99,235,0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .ai-fab:hover { filter: brightness(1.08); }
+    .ai-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .ai-reply {
+      background: rgba(59,130,246,0.12);
+      border: 1px solid rgba(59,130,246,0.35);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.84rem;
+      color: #f8fafc;
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 8px;
+      line-height: 1.55;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -482,6 +529,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <button type="button" id="btnOpenAiHeader" class="btn-secondary btn-sm" style="background:rgba(124,58,237,0.22);color:#e9d5ff;border:1px solid rgba(167,139,250,0.45);">🤖 AI</button>
       <a href="defect.html" style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:10px;background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(239,68,68,0.45);font-size:0.8rem;font-weight:700;text-decoration:none;white-space:nowrap;">🚨 缺失改善 (28)</a>
       <span id="rolePill" class="role-pill">👁️ 訪客唯讀</span>
       <button id="btnWorkerLogin" class="btn-primary btn-sm">👷 師傅登入</button>
@@ -813,6 +861,38 @@
     <div class="modal-footer">
       <button class="btn-secondary" data-close="resetModal">取消</button>
       <button class="btn-danger" id="btnConfirmReset">確定重置</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- AI Assistant Modal -->
+<button type="button" class="ai-fab" id="btnOpenAiFab" title="開啟 AI 助理">🤖 AI 助理</button>
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal modal-lg">
+    <h2>🤖 AI 工地助理（即時問答）</h2>
+    <p style="font-size:0.82rem;color:var(--muted);margin-top:0;">
+      已連線至你的雲端 AI（<code>/api/ai</code>），會自動帶入目前頁面的最新工進／缺失清單，打開就能直接問問題。
+    </p>
+    <div class="field">
+      <label>目前即時資料摘要（可一鍵複製）</label>
+      <div class="ai-box" id="aiSummaryPreview"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <button type="button" class="btn-secondary btn-sm" id="btnCopyAiSummary">📋 複製摘要</button>
+      <button type="button" class="btn-secondary btn-sm" id="btnCopyLineReport">💬 複製 LINE 回報格式</button>
+    </div>
+    <hr style="border-color:var(--border);margin:12px 0;" />
+    <div class="field">
+      <label>想問 AI 什麼？</label>
+      <input type="text" id="aiPromptInput" placeholder="例如：幫我整理今天未完成的重點與建議派工順序" />
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn-success btn-sm" id="btnAskAiNow">✨ 送出提問</button>
+    </div>
+    <div id="aiReplyBox" class="ai-reply hidden"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="aiModal">關閉</button>
     </div>
   </div>
 </div>
@@ -2710,6 +2790,70 @@
     closeModal("resetModal");
     await persistFullState();
     showToast(`已重置 ${currentFloor} 全部 ${floorEq.length} 組設備`);
+  });
+
+
+  // --- AI Assistant (index.html) ---
+  function buildAiSummaryText(forLine = false) {
+    const scopeEq = currentFloor === "HOME" ? getAllEquipmentWithOverrides() : getFloorEquipment();
+    const scopeName = currentFloor === "HOME" ? "全案總覽" : currentFloor;
+    let done = 0, tested = 0, issue = 0, none = 0;
+    const issueItems = [];
+    scopeEq.forEach(eq => {
+      const r = getRec(eq.key);
+      const disp = `${eq.floor} ${eq.room} ${eq.id.replace(/U15/g, "Switch")}`;
+      if (r.status === "已測試通電") { done++; tested++; }
+      else if (r.status === "已安裝") { done++; }
+      else if (r.status === "異常/待修") { issue++; issueItems.push(`- ${disp}${r.note ? "（" + r.note + "）" : ""}`); }
+      else { none++; }
+    });
+    const pct = scopeEq.length ? Math.round(done / scopeEq.length * 100) : 0;
+    if (forLine) {
+      return `【弱電工進回報｜${scopeName}】\n日期：${nowStr()}\n總設備：${scopeEq.length} 組\n已完成：${done} 組（${pct}%，含測試通電 ${tested} 組）\n未安裝：${none} 組\n異常/待修：${issue} 組${issueItems.length ? "\n\n⚠️ 異常明細：\n" + issueItems.slice(0, 15).join("\n") : ""}`;
+    }
+    return `專案：ai-business-park 弱電設備進度系統\n範圍：${scopeName}\n統計時間：${nowStr()}\n總數：${scopeEq.length} 組｜已完成(安裝+測試)：${done} 組 (${pct}%)｜未安裝：${none} 組｜異常/待修：${issue} 組${issueItems.length ? "\n異常項目：\n" + issueItems.slice(0, 20).join("\n") : ""}\n\n請幫我整理重點進度、列出優先處理建議，並改寫成適合貼到 LINE 群組的簡短回報文案。`;
+  }
+  function openAiModal() {
+    $("aiSummaryPreview").textContent = buildAiSummaryText(false);
+    $("aiReplyBox").classList.add("hidden");
+    openModal("aiModal");
+  }
+  $("btnOpenAiFab").addEventListener("click", openAiModal);
+  const _hdrAi = $("btnOpenAiHeader");
+  if (_hdrAi) _hdrAi.addEventListener("click", openAiModal);
+
+  $("btnCopyAiSummary").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(buildAiSummaryText(false)); showToast("已複製摘要！可直接貼給 AI"); }
+    catch { showToast("複製失敗，請手動選取上方文字"); }
+  });
+  $("btnCopyLineReport").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(buildAiSummaryText(true)); showToast("已複製 LINE 回報格式！"); }
+    catch { showToast("複製失敗，請手動選取"); }
+  });
+  $("btnAskAiNow").addEventListener("click", async () => {
+    const q = $("aiPromptInput").value.trim() || "請幫我整理目前進度重點與建議派工順序。";
+    const box = $("aiReplyBox");
+    box.classList.remove("hidden");
+    box.textContent = "AI 思考中...";
+    try {
+      const resp = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: buildAiSummaryText(false) + "
+
+使用者提問：" + q
+        })
+      });
+      const data = await resp.json();
+      if (data && data.reply) {
+        box.textContent = data.reply;
+      } else {
+        box.textContent = "呼叫失敗：" + (data?.rawError || data?.error || "請確認 Vercel 環境變數 GEMINI_API_KEY 與 api/ai.js 是否已部署");
+      }
+    } catch (e) {
+      box.textContent = "連線失敗，請確認網路狀態或稍後再試。";
+    }
   });
 
   initFirebase();

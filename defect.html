@@ -358,6 +358,53 @@
       .pr-note { margin-top: 8px; font-size: 11px; line-height: 1.5; }
       .pr-sign { margin-top: 14px; font-size: 12px; display: flex; justify-content: space-between; font-weight: 700; }
     }
+
+    /* AI Assistant Floating Button & Modal */
+    .ai-fab {
+      position: fixed;
+      right: 16px;
+      bottom: 18px;
+      z-index: 90;
+      background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(37,99,235,0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .ai-fab:hover { filter: brightness(1.08); }
+    .ai-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .ai-reply {
+      background: rgba(59,130,246,0.12);
+      border: 1px solid rgba(59,130,246,0.35);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.84rem;
+      color: #f8fafc;
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 8px;
+      line-height: 1.55;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -375,6 +422,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <button type="button" id="btnOpenAiHeader" class="btn-secondary btn-sm" style="background:rgba(124,58,237,0.22);color:#e9d5ff;border:1px solid rgba(167,139,250,0.45);">🤖 AI</button>
       <a href="index.html" class="btn-link btn-secondary btn-sm">🏠 回工進系統</a>
       <span id="rolePill" class="role-pill">👁️ 訪客唯讀</span>
       <button id="btnWorkerLogin" class="btn-primary btn-sm">👷 師傅登入</button>
@@ -529,6 +577,38 @@
   </div>
 </div>
 
+
+<!-- AI Assistant Modal -->
+<button type="button" class="ai-fab" id="btnOpenAiFab" title="開啟 AI 助理">🤖 AI 助理</button>
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal modal-lg">
+    <h2>🤖 AI 工地助理（即時問答）</h2>
+    <p style="font-size:0.82rem;color:var(--muted);margin-top:0;">
+      已連線至你的雲端 AI（<code>/api/ai</code>），會自動帶入目前頁面的最新工進／缺失清單，打開就能直接問問題。
+    </p>
+    <div class="field">
+      <label>目前即時資料摘要（可一鍵複製）</label>
+      <div class="ai-box" id="aiSummaryPreview"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <button type="button" class="btn-secondary btn-sm" id="btnCopyAiSummary">📋 複製摘要</button>
+      <button type="button" class="btn-secondary btn-sm" id="btnCopyLineReport">💬 複製 LINE 回報格式</button>
+    </div>
+    <hr style="border-color:var(--border);margin:12px 0;" />
+    <div class="field">
+      <label>想問 AI 什麼？</label>
+      <input type="text" id="aiPromptInput" placeholder="例如：幫我整理今天未完成的重點與建議派工順序" />
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn-success btn-sm" id="btnAskAiNow">✨ 送出提問</button>
+    </div>
+    <div id="aiReplyBox" class="ai-reply hidden"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="aiModal">關閉</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script type="module">
@@ -544,32 +624,34 @@
 
   // 中華工程 雲宇宙專案 28 項缺失清單 (115/12/24)
   const ST_4 = ["ST01","ST02","ST03","ST04"];
+  const CAM_6 = ["FD01","FD02","FD03","FD04","IB01","IB02"];
   const DPI_8 = ["DPI01","DPI02","DPI03","DPI04","DPI05","DPI06","DPI07","DPI08"];
+  const VIM_12F = ["VIM-B1","VIM-B2","VIM-B3","VIM-B5"];
 
   const DEFECTS = [
     { id: 1, floor: "2F", cat: "對講機/門口機", desc: "乙B棟2F對講機待安裝" },
     { id: 2, floor: "2F", cat: "攝影機", desc: "乙B棟2F攝影機待安裝" },
     { id: 3, floor: "3F", cat: "對講機/門口機", desc: "乙B棟3F對講機待安裝" },
     { id: 4, floor: "3F", cat: "攝影機", desc: "乙B棟3F攝影機待安裝" },
-    { id: 5, floor: "4F", cat: "對講機/門口機", desc: "乙B棟4F對講機待安裝" },
-    { id: 6, floor: "4F", cat: "攝影機", desc: "乙B棟4F攝影機待安裝" },
-    { id: 7, floor: "5F", cat: "對講機/門口機", desc: "乙B棟5F對講機待安裝" },
-    { id: 8, floor: "5F", cat: "攝影機", desc: "乙B棟5F攝影機待安裝" },
-    { id: 9, floor: "6F", cat: "對講機/門口機", desc: "乙B棟6F對講機待安裝" },
-    { id: 10, floor: "6F", cat: "攝影機", desc: "乙B棟6F攝影機待安裝" },
+    { id: 5, floor: "4F", cat: "對講機/門口機", desc: "乙B棟4F對講機待安裝", subItems: ST_4 },
+    { id: 6, floor: "4F", cat: "攝影機", desc: "乙B棟4F攝影機待安裝", subItems: CAM_6 },
+    { id: 7, floor: "5F", cat: "對講機/門口機", desc: "乙B棟5F對講機待安裝", subItems: ST_4 },
+    { id: 8, floor: "5F", cat: "攝影機", desc: "乙B棟5F攝影機待安裝", subItems: CAM_6 },
+    { id: 9, floor: "6F", cat: "對講機/門口機", desc: "乙B棟6F對講機待安裝", subItems: ST_4 },
+    { id: 10, floor: "6F", cat: "攝影機", desc: "乙B棟6F攝影機待安裝", subItems: CAM_6 },
     { id: 11, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7FB2戶對講機保護失效" },
-    { id: 12, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7F對講機待安裝" },
-    { id: 13, floor: "8F", cat: "攝影機", desc: "乙B棟8F攝影機待安裝" },
-    { id: 14, floor: "8F", cat: "對講機/門口機", desc: "乙B棟8F對講機待安裝" },
-    { id: 15, floor: "9F", cat: "攝影機", desc: "乙B棟9F攝影機待安裝" },
-    { id: 16, floor: "9F", cat: "對講機/門口機", desc: "乙B棟9F對講機待安裝" },
+    { id: 12, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7F對講機待安裝", subItems: ST_4 },
+    { id: 13, floor: "8F", cat: "攝影機", desc: "乙B棟8F攝影機待安裝", subItems: CAM_6 },
+    { id: 14, floor: "8F", cat: "對講機/門口機", desc: "乙B棟8F對講機待安裝", subItems: ST_4 },
+    { id: 15, floor: "9F", cat: "攝影機", desc: "乙B棟9F攝影機待安裝", subItems: CAM_6 },
+    { id: 16, floor: "9F", cat: "對講機/門口機", desc: "乙B棟9F對講機待安裝", subItems: ST_4 },
     { id: 17, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部緊急對講機待安裝", subItems: ST_4 },
     { id: 18, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部門口機待安裝", subItems: DPI_8 },
-    { id: 19, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F對講機待安裝" },
-    { id: 20, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F對講機待安裝" },
+    { id: 19, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F對講機待安裝", subItems: VIM_12F },
+    { id: 20, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F對講機待安裝", subItems: ST_4 },
     { id: 21, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F全部門口機待安裝", subItems: DPI_8 },
     { id: 22, floor: "12F", cat: "陽極鎖", desc: "乙B棟12FB1戶陽極鎖-坎縫前保護不足" },
-    { id: 23, floor: "12F", cat: "攝影機", desc: "乙B棟12F攝影機待安裝" },
+    { id: 23, floor: "12F", cat: "攝影機", desc: "乙B棟12F攝影機待安裝", subItems: CAM_6 },
     { id: 24, floor: "9F", cat: "陽極鎖", desc: "乙B棟9FB2戶陽極鎖-未穿線" },
     { id: 25, floor: "12F", cat: "陽極鎖", desc: "乙B棟12FB5戶陽極鎖-坎縫前保護不足" },
     { id: 26, floor: "8F", cat: "陽極鎖", desc: "乙B棟8FB1戶陽極鎖-待安裝-坎縫前保護不足" },
@@ -1210,6 +1292,66 @@
     state.adminPwd = p; closeModal("adminPwdModal"); await persistFullState(); showToast("已更新管理密碼");
   });
 
+
+  // --- AI Assistant (defect.html) ---
+  function buildAiSummaryText(forLine = false) {
+    let todo = 0, review = 0, done = 0;
+    const todoList = [];
+    DEFECTS.forEach(d => {
+      const r = getRec(d.id);
+      if (r.status === "複查合格") done++;
+      else if (r.status === "已改善/待複查") review++;
+      else { todo++; todoList.push(`- #${d.id} ${d.desc}`); }
+    });
+    if (forLine) {
+      return `【雲宇宙專案 缺失改善回報（乙B棟）】\n日期：${nowStr()}\n限期改善日：115/12/31\n總項數：${DEFECTS.length} 項\n待改善：${todo} 項\n已改善/待複查：${review} 項\n複查合格：${done} 項${todoList.length ? "\n\n待改善明細（前10項）：\n" + todoList.slice(0, 10).join("\n") : ""}`;
+    }
+    return `專案：中華工程 雲宇宙專案 缺失改善追蹤回覆表（乙B棟）\n檢查日：115/12/24｜限期改善日：115/12/31\n總數：${DEFECTS.length} 項｜待改善：${todo}｜已改善/待複查：${review}｜複查合格：${done}${todoList.length ? "\n待改善項目：\n" + todoList.slice(0, 20).join("\n") : ""}\n\n請幫我整理優先改善順序與適合貼到 LINE 群組的進度回報。`;
+  }
+  function openAiModal() {
+    $("aiSummaryPreview").textContent = buildAiSummaryText(false);
+    $("aiReplyBox").classList.add("hidden");
+    openModal("aiModal");
+  }
+  $("btnOpenAiFab").addEventListener("click", openAiModal);
+  const _hdrAi = $("btnOpenAiHeader");
+  if (_hdrAi) _hdrAi.addEventListener("click", openAiModal);
+
+  $("btnCopyAiSummary").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(buildAiSummaryText(false)); showToast("已複製摘要！可直接貼給 AI"); }
+    catch { showToast("複製失敗，請手動選取上方文字"); }
+  });
+  $("btnCopyLineReport").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(buildAiSummaryText(true)); showToast("已複製 LINE 回報格式！"); }
+    catch { showToast("複製失敗，請手動選取"); }
+  });
+  $("btnAskAiNow").addEventListener("click", async () => {
+    const q = $("aiPromptInput").value.trim() || "請幫我整理目前缺失改善重點與優先處理順序。";
+    const box = $("aiReplyBox");
+    box.classList.remove("hidden");
+    box.textContent = "AI 思考中...";
+    try {
+      const resp = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: buildAiSummaryText(false) + "
+
+使用者提問：" + q
+        })
+      });
+      const data = await resp.json();
+      if (data && data.reply) {
+        box.textContent = data.reply;
+      } else {
+        box.textContent = "呼叫失敗：" + (data?.rawError || data?.error || "請確認 Vercel 環境變數 GEMINI_API_KEY 與 api/ai.js 是否已部署");
+      }
+    } catch (e) {
+      box.textContent = "連線失敗，請確認網路狀態或稍後再試。";
+    }
+  });
+
+  $("aiPromptInput").addEventListener("keydown", e => { if (e.key === "Enter") $("btnAskAiNow").click(); });
   initFirebase();
 </script>
 </body>
