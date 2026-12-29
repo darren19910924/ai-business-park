@@ -197,6 +197,83 @@
     .ba-actions { display: flex; gap: 4px; flex-wrap: wrap; }
     .ba-actions button { padding: 5px 8px; font-size: 0.72rem; border-radius: 7px; flex: 1; }
 
+    /* Expandable Sub-Items */
+    .sub-wrap {
+      background: rgba(15,23,42,0.5);
+      border: 1px solid rgba(51,65,85,0.85);
+      border-radius: 10px;
+      padding: 8px;
+    }
+    .sub-toggle {
+      width: 100%;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sub-toggle:hover { border-color: var(--primary); color: #fff; }
+    .sub-cnt {
+      font-size: 0.74rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(16,185,129,0.2);
+      color: #34d399;
+      border: 1px solid rgba(16,185,129,0.4);
+    }
+    .sub-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sub-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sub-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .sub-item-name {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .sub-done-btn {
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      border-radius: 7px;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+    }
+    .sub-done-btn.done {
+      background: var(--status-done);
+      color: #fff;
+      border-color: var(--status-done);
+    }
+    .sub-photo-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sub-photo-row .photo-thumb-wrap { width: 46px; height: 46px; }
+    .sub-photo-row button { padding: 4px 8px; font-size: 0.72rem; border-radius: 6px; }
+
     /* Status buttons */
     .status-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .status-btn {
@@ -466,30 +543,35 @@
   };
 
   // 中華工程 雲宇宙專案 28 項缺失清單 (115/12/24)
+  const ST_4 = ["ST01","ST02","ST03","ST04"];
+  const CAM_6 = ["FD01","FD02","FD03","FD04","IB01","IB02"];
+  const DPI_8 = ["DPI01","DPI02","DPI03","DPI04","DPI05","DPI06","DPI07","DPI08"];
+  const VIM_12F = ["VIM-B1","VIM-B2","VIM-B3","VIM-B5"];
+
   const DEFECTS = [
     { id: 1, floor: "2F", cat: "對講機/門口機", desc: "乙B棟2F對講機待安裝" },
     { id: 2, floor: "2F", cat: "攝影機", desc: "乙B棟2F攝影機待安裝" },
     { id: 3, floor: "3F", cat: "對講機/門口機", desc: "乙B棟3F對講機待安裝" },
     { id: 4, floor: "3F", cat: "攝影機", desc: "乙B棟3F攝影機待安裝" },
-    { id: 5, floor: "4F", cat: "對講機/門口機", desc: "乙B棟4F對講機待安裝" },
-    { id: 6, floor: "4F", cat: "攝影機", desc: "乙B棟4F攝影機待安裝" },
-    { id: 7, floor: "5F", cat: "對講機/門口機", desc: "乙B棟5F對講機待安裝" },
-    { id: 8, floor: "5F", cat: "攝影機", desc: "乙B棟5F攝影機待安裝" },
-    { id: 9, floor: "6F", cat: "對講機/門口機", desc: "乙B棟6F對講機待安裝" },
-    { id: 10, floor: "6F", cat: "攝影機", desc: "乙B棟6F攝影機待安裝" },
+    { id: 5, floor: "4F", cat: "對講機/門口機", desc: "乙B棟4F對講機待安裝", subItems: ST_4 },
+    { id: 6, floor: "4F", cat: "攝影機", desc: "乙B棟4F攝影機待安裝", subItems: CAM_6 },
+    { id: 7, floor: "5F", cat: "對講機/門口機", desc: "乙B棟5F對講機待安裝", subItems: ST_4 },
+    { id: 8, floor: "5F", cat: "攝影機", desc: "乙B棟5F攝影機待安裝", subItems: CAM_6 },
+    { id: 9, floor: "6F", cat: "對講機/門口機", desc: "乙B棟6F對講機待安裝", subItems: ST_4 },
+    { id: 10, floor: "6F", cat: "攝影機", desc: "乙B棟6F攝影機待安裝", subItems: CAM_6 },
     { id: 11, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7FB2戶對講機保護失效" },
-    { id: 12, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7F對講機待安裝" },
-    { id: 13, floor: "8F", cat: "攝影機", desc: "乙B棟8F攝影機待安裝" },
-    { id: 14, floor: "8F", cat: "對講機/門口機", desc: "乙B棟8F對講機待安裝" },
-    { id: 15, floor: "9F", cat: "攝影機", desc: "乙B棟9F攝影機待安裝" },
-    { id: 16, floor: "9F", cat: "對講機/門口機", desc: "乙B棟9F對講機待安裝" },
-    { id: 17, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部緊急對講機待安裝" },
-    { id: 18, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部門口機待安裝" },
-    { id: 19, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F對講機待安裝" },
-    { id: 20, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F對講機待安裝" },
-    { id: 21, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F全部門口機待安裝" },
+    { id: 12, floor: "7F", cat: "對講機/門口機", desc: "乙B棟7F對講機待安裝", subItems: ST_4 },
+    { id: 13, floor: "8F", cat: "攝影機", desc: "乙B棟8F攝影機待安裝", subItems: CAM_6 },
+    { id: 14, floor: "8F", cat: "對講機/門口機", desc: "乙B棟8F對講機待安裝", subItems: ST_4 },
+    { id: 15, floor: "9F", cat: "攝影機", desc: "乙B棟9F攝影機待安裝", subItems: CAM_6 },
+    { id: 16, floor: "9F", cat: "對講機/門口機", desc: "乙B棟9F對講機待安裝", subItems: ST_4 },
+    { id: 17, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部緊急對講機待安裝", subItems: ST_4 },
+    { id: 18, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F全部門口機待安裝", subItems: DPI_8 },
+    { id: 19, floor: "12F", cat: "對講機/門口機", desc: "乙B棟12F對講機待安裝", subItems: VIM_12F },
+    { id: 20, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F對講機待安裝", subItems: ST_4 },
+    { id: 21, floor: "13F", cat: "對講機/門口機", desc: "乙B棟13F全部門口機待安裝", subItems: DPI_8 },
     { id: 22, floor: "12F", cat: "陽極鎖", desc: "乙B棟12FB1戶陽極鎖-坎縫前保護不足" },
-    { id: 23, floor: "12F", cat: "攝影機", desc: "乙B棟12F攝影機待安裝" },
+    { id: 23, floor: "12F", cat: "攝影機", desc: "乙B棟12F攝影機待安裝", subItems: CAM_6 },
     { id: 24, floor: "9F", cat: "陽極鎖", desc: "乙B棟9FB2戶陽極鎖-未穿線" },
     { id: 25, floor: "12F", cat: "陽極鎖", desc: "乙B棟12FB5戶陽極鎖-坎縫前保護不足" },
     { id: 26, floor: "8F", cat: "陽極鎖", desc: "乙B棟8FB1戶陽極鎖-待安裝-坎縫前保護不足" },
@@ -516,6 +598,7 @@
   };
   let photosMap = {}; // key: "item_<id>_before" | "item_<id>_after"
   let activeCat = "ALL";
+  let expandedIds = new Set();
   let auth = { role: "guest", workerName: "" };
   let db = null, fbModule = null, fbDocRef = null;
   let pendingPhoto = null; // { id, side: "before"|"after" }
@@ -564,8 +647,10 @@
     } catch(e){}
   }
   function getRec(id) {
-    return state.records[`d_${id}`] || { status: "待改善", note: "", doneDate: "", worker: "", updatedAt: "", reviewDate: "" };
+    const r = state.records[`d_${id}`] || { status: "待改善", note: "", doneDate: "", worker: "", updatedAt: "", reviewDate: "", subs: {} };
+    return { ...r, subs: r.subs || {} };
   }
+  function subPhotoKey(id, subId) { return `d_${id}_sub_${subId}`; }
   function photoKey(id, side) { return `d_${id}_${side}`; }
 
   function populateFloorFilter() {
@@ -817,6 +902,49 @@
             ${renderPhotoBox("before", "改善前", "before", bKey, bPhotos)}
             ${renderPhotoBox("after", "改善後", "after", aKey, aPhotos)}
           </div>
+          ${Array.isArray(d.subItems) && d.subItems.length ? (() => {
+            const doneCnt = d.subItems.filter(s => rec.subs[s]).length;
+            const isOpen = expandedIds.has(d.id);
+            return `
+              <div class="sub-wrap">
+                <button type="button" class="sub-toggle" data-action="toggle-expand" data-id="${d.id}">
+                  <span>${isOpen ? "▼" : "▶"} 展開子項目明細 (${d.subItems.length} 組)</span>
+                  <span class="sub-cnt">完成 ${doneCnt} / ${d.subItems.length}</span>
+                </button>
+                ${isOpen ? `
+                  <div class="sub-list">
+                    ${d.subItems.map(subId => {
+                      const isDone = !!rec.subs[subId];
+                      const spKey = subPhotoKey(d.id, subId);
+                      const sPhotos = photosMap[spKey] || [];
+                      return `
+                        <div class="sub-item">
+                          <div class="sub-item-top">
+                            <span class="sub-item-name">${escapeHtml(d.floor)}-${escapeHtml(subId)}</span>
+                            ${canEdit
+                              ? `<button type="button" class="sub-done-btn ${isDone ? "done" : ""}" data-action="toggle-sub-done" data-id="${d.id}" data-sub="${escapeHtml(subId)}">${isDone ? "✓ 已改善" : "標記完成"}</button>`
+                              : `<span class="tag" style="color:${isDone ? "#34d399" : "var(--muted)"};">${isDone ? "✓ 已改善" : "待改善"}</span>`}
+                          </div>
+                          <div class="sub-photo-row">
+                            ${sPhotos.map((p, i) => `
+                              <div class="photo-thumb-wrap">
+                                <img class="photo-thumb" src="${p.dataUrl}" data-action="view-photo" data-pkey="${spKey}" data-idx="${i}" data-id="${d.id}" data-sub="${escapeHtml(subId)}" />
+                                ${canEdit ? `<button class="photo-del-btn" data-action="del-photo" data-pkey="${spKey}" data-idx="${i}">×</button>` : ""}
+                              </div>
+                            `).join("")}
+                            ${canEdit ? `
+                              <button type="button" class="btn-primary" data-action="take-sub-photo" data-id="${d.id}" data-sub="${escapeHtml(subId)}">📷 拍照</button>
+                              <button type="button" class="btn-secondary" data-action="pick-sub-album" data-id="${d.id}" data-sub="${escapeHtml(subId)}">🖼️ 相簿</button>
+                            ` : (!sPhotos.length ? `<span style="font-size:0.72rem;color:var(--muted);">尚無照片</span>` : "")}
+                          </div>
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          })() : ""}
           ${controls}
           <div class="d-meta">
             <span>人員：${rec.worker || "—"}</span>
@@ -847,12 +975,20 @@
     if (!t) return;
     const act = t.dataset.action;
 
+    if (act === "toggle-expand") {
+      const id = Number(t.dataset.id);
+      if (expandedIds.has(id)) expandedIds.delete(id);
+      else expandedIds.add(id);
+      renderList();
+      return;
+    }
     if (act === "view-photo") {
       const pKey = t.dataset.pkey, idx = Number(t.dataset.idx), id = Number(t.dataset.id);
       const p = (photosMap[pKey] || [])[idx];
       if (!p) return;
       const d = DEFECTS.find(x => x.id === id);
-      const sideText = pKey.endsWith("_before") ? "改善前" : "改善後";
+      const subId = t.dataset.sub;
+      const sideText = subId ? `子項 ${subId}` : (pKey.endsWith("_before") ? "改善前" : "改善後");
       $("photoModalTitle").textContent = d ? `#${d.id} ${d.desc}（${sideText}）` : "現場照片";
       $("lightboxImg").src = p.dataUrl;
       $("lightboxMeta").textContent = `人員：${p.by || "—"} ｜ 時間：${p.at || "—"}`;
@@ -884,6 +1020,21 @@
       pendingPhoto = { id, side: t.dataset.side };
       $("albumPhotoInput").value = "";
       $("albumPhotoInput").click();
+    } else if (act === "toggle-sub-done") {
+      const subId = t.dataset.sub;
+      const prevRec = getRec(id);
+      const nextSubs = { ...(prevRec.subs || {}) };
+      nextSubs[subId] = !nextSubs[subId];
+      await updateRecord(id, { subs: nextSubs });
+      showToast(`${subId} 已標記為「${nextSubs[subId] ? "已改善" : "待改善"}」`);
+    } else if (act === "take-sub-photo") {
+      pendingPhoto = { id, side: "sub", subId: t.dataset.sub };
+      $("cameraPhotoInput").value = "";
+      $("cameraPhotoInput").click();
+    } else if (act === "pick-sub-album") {
+      pendingPhoto = { id, side: "sub", subId: t.dataset.sub };
+      $("albumPhotoInput").value = "";
+      $("albumPhotoInput").click();
     } else if (act === "del-photo") {
       if (!confirm("確定刪除這張照片？")) return;
       const pKey = t.dataset.pkey, idx = Number(t.dataset.idx);
@@ -896,8 +1047,8 @@
 
   async function handleFiles(files, isCamera) {
     if (!files.length || !pendingPhoto) return;
-    const { id, side } = pendingPhoto;
-    const pKey = photoKey(id, side);
+    const { id, side, subId } = pendingPhoto;
+    const pKey = side === "sub" ? subPhotoKey(id, subId) : photoKey(id, side);
     const existing = [...(photosMap[pKey] || [])];
     const allowed = files.slice(0, Math.max(0, 4 - existing.length));
     if (!allowed.length) return showToast("單欄最多 4 張照片");
@@ -906,7 +1057,7 @@
     const by = auth.role === "admin" ? "管理者" : auth.workerName;
     const at = nowStr();
     const d = DEFECTS.find(x => x.id === id);
-    const sideText = side === "before" ? "改善前" : "改善後";
+    const sideText = side === "sub" ? `${subId} 改善後` : (side === "before" ? "改善前" : "改善後");
     const wmLines = isCamera ? [
       `#${id} ${d ? d.desc : ""}【${sideText}】`,
       `時間：${at} ｜ 人員：${by}`
@@ -952,7 +1103,10 @@
       const r = getRec(d.id);
       const bCnt = (photosMap[photoKey(d.id,"before")] || []).length;
       const aCnt = (photosMap[photoKey(d.id,"after")] || []).length;
-      return [d.id, d.floor, d.cat, d.desc, r.status, r.note, r.doneDate, bCnt, aCnt, r.worker, r.updatedAt]
+      const subProg = Array.isArray(d.subItems) && d.subItems.length
+        ? `（細項 ${d.subItems.filter(s => r.subs && r.subs[s]).length}/${d.subItems.length}：${d.subItems.filter(s => r.subs && r.subs[s]).join("/") || "尚未勾選"}）`
+        : "";
+      return [d.id, d.floor, d.cat, d.desc + subProg, r.status, r.note, r.doneDate, bCnt, aCnt, r.worker, r.updatedAt]
         .map(v => `"${String(v || "").replace(/"/g,'""')}"`).join(",");
     });
     const blob = new Blob(["\uFEFF" + [header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -978,7 +1132,7 @@
       return `<tr>
         <td style="text-align:center;font-weight:700;">${d.id}</td>
         <td style="text-align:center;">${bImgs}</td>
-        <td>${escapeHtml(d.desc)}</td>
+        <td>${escapeHtml(d.desc)}${Array.isArray(d.subItems) && d.subItems.length ? `<div style="font-size:10px;color:#334155;margin-top:3px;">細項完成 ${d.subItems.filter(s => r.subs && r.subs[s]).length}/${d.subItems.length}：${d.subItems.map(s => (r.subs && r.subs[s] ? "■" : "□") + s).join(" ")}</div>` : ""}</td>
         <td style="text-align:center;">${aImgs}</td>
         <td>${noteHtml}完成日期：${doneDateStr}</td>
         <td style="line-height:1.5;">${chk}<br>日期：${revDateStr}</td>
