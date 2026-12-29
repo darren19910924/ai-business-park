@@ -1335,9 +1335,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt: buildAiSummaryText(false) + "
-
-使用者提問：" + q
+          prompt: buildAiSummaryText(false) + "\n\n使用者提問：" + q
         })
       });
       const data = await resp.json();
