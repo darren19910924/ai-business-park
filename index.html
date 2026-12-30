@@ -608,8 +608,7 @@
       <select id="homeFilterStatus">
         <option value="ALL">全部狀態</option>
         <option value="未安裝">未安裝</option>
-        <option value="已安裝">已安裝</option>
-        <option value="已測試通電">已測試通電</option>
+        <option value="DONE_ALL">已完成（已安裝 + 已測試通電）</option>
         <option value="異常/待修">異常/待修</option>
       </select>
       <input type="text" id="homeFilterSearch" placeholder="跨樓層搜尋：編號(如 RD13、ST05、IDFB1)、樓層、區域、備註..." />
@@ -684,8 +683,7 @@
       <select id="filterStatus">
         <option value="ALL">全部狀態</option>
         <option value="未安裝">未安裝</option>
-        <option value="已安裝">已安裝</option>
-        <option value="已測試通電">已測試通電</option>
+        <option value="DONE_ALL">已完成（已安裝 + 已測試通電）</option>
         <option value="異常/待修">異常/待修</option>
       </select>
       <input type="text" id="filterSearch" placeholder="搜尋編號如 RD13、IB05、U15..." />
@@ -1869,7 +1867,11 @@
           return false;
         }
         const rec = getRec(eq.key);
-        if (status !== "ALL" && rec.status !== status) return false;
+        if (status === "DONE_ALL") {
+          if (rec.status !== "已安裝" && rec.status !== "已測試通電") return false;
+        } else if (status !== "ALL" && rec.status !== status) {
+          return false;
+        }
         if (q && !`${eq.id} ${eq.id.replace(/U15/g, "Switch")} ${eq.room} ${eq.typeLabel} ${rec.note}`.toUpperCase().includes(q)) return false;
         return true;
       })
@@ -2191,7 +2193,11 @@
         return false;
       }
       const rec = getRec(eq.key);
-      if (status !== "ALL" && rec.status !== status) return false;
+      if (status === "DONE_ALL") {
+        if (rec.status !== "已安裝" && rec.status !== "已測試通電") return false;
+      } else if (status !== "ALL" && rec.status !== status) {
+        return false;
+      }
       if (q && !`${eq.floor} ${eq.id} ${eq.id.replace(/U15/g, "Switch")} ${eq.room} ${eq.typeLabel} ${rec.note}`.toUpperCase().includes(q)) return false;
       return true;
     }).sort((a, b) => {
