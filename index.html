@@ -206,6 +206,17 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .home-type-card:hover {
+      border-color: var(--primary);
+      background: var(--card-hover);
+      transform: translateY(-1px);
+    }
+    .home-type-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.3);
     }
     .home-type-card .t-name { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
     .home-type-card .t-val { font-size: 1.15rem; font-weight: 800; margin: 2px 0; }
@@ -580,6 +591,38 @@
         <div class="label">未安裝</div>
         <div class="value" id="homeStatNone" style="color:#94a3b8;">0</div>
       </div>
+    </section>
+
+    <section class="filters" id="homeSearchBar">
+      <select id="homeFilterType">
+        <option value="ALL">全部設備類型</option>
+        <option value="ST">緊急求救對講機 (ST)</option>
+        <option value="RD">讀卡機 (RD)</option>
+        <option value="CAM_ALL">監視器 (半球FD + 槍型IB)</option>
+        <option value="DPS">磁簧開關 (DPS)</option>
+        <option value="TENANT_ALL">廠戶機 (DPI + VIM)</option>
+        <option value="DD">廠戶DD箱 (DD)</option>
+        <option value="AP">公共WIFI (AP)</option>
+        <option value="ROOM_ALL">機房 (ACSB + Switch)</option>
+      </select>
+      <select id="homeFilterStatus">
+        <option value="ALL">全部狀態</option>
+        <option value="未安裝">未安裝</option>
+        <option value="已安裝">已安裝</option>
+        <option value="已測試通電">已測試通電</option>
+        <option value="異常/待修">異常/待修</option>
+      </select>
+      <input type="text" id="homeFilterSearch" placeholder="跨樓層搜尋：編號(如 RD13、ST05、IDFB1)、樓層、區域、備註..." />
+      <button type="button" class="btn-secondary btn-sm hidden" id="btnHomeClearSearch">清除</button>
+      <span class="filter-count" id="homeFilterCount">跨樓層查詢</span>
+    </section>
+
+    <section id="homeSearchResultsWrap" class="hidden" style="margin-bottom:18px;">
+      <div class="home-section-title" style="margin-top:8px;">
+        <span>🔍 查詢結果</span>
+        <span style="font-size:0.78rem;color:var(--muted);font-weight:500;">點擊卡片可跳轉至該樓層明細</span>
+      </div>
+      <div class="eq-list" id="homeSearchResults"></div>
     </section>
 
     <div class="home-section-title">
@@ -2090,8 +2133,9 @@
       .map(g => {
         const st = g.st;
         const pct = Math.round(st.done / st.total * 100);
+        const isActive = $("homeFilterType").value === g.key;
         return `
-          <div class="home-type-card">
+          <div class="home-type-card ${isActive ? "active" : ""}" data-goto-type="${g.key}">
             <div class="t-name">${escapeHtml(g.label)}</div>
             <div class="t-val">${st.done} / ${st.total} <span style="font-size:0.78rem;color:#34d399;">(${pct}%)</span></div>
             ${st.issue ? `<div style="font-size:0.72rem;color:#f87171;">異常 ${st.issue}</div>` : `<div style="font-size:0.72rem;color:var(--muted);">完成率 ${pct}%</div>`}
@@ -2119,6 +2163,74 @@
         </div>
       `;
     }).join("");
+    renderHomeSearchResults();
+  }
+
+  function renderHomeSearchResults() {
+    const type = $("homeFilterType").value;
+    const status = $("homeFilterStatus").value;
+    const q = $("homeFilterSearch").value.trim().toUpperCase();
+    const hasFilter = (type !== "ALL" || status !== "ALL" || q !== "");
+    $("btnHomeClearSearch").classList.toggle("hidden", !hasFilter);
+    const wrap = $("homeSearchResultsWrap");
+    if (!hasFilter) {
+      wrap.classList.add("hidden");
+      $("homeFilterCount").textContent = "跨樓層查詢";
+      $("homeSearchResults").innerHTML = "";
+      return;
+    }
+    const allEq = getAllEquipmentWithOverrides();
+    const matches = allEq.filter(eq => {
+      if (type === "CAM_ALL") {
+        if (eq.type !== "FD" && eq.type !== "CCTV") return false;
+      } else if (type === "ROOM_ALL") {
+        if (eq.type !== "ACC" && eq.type !== "U15") return false;
+      } else if (type === "TENANT_ALL") {
+        if (eq.type !== "DPI" && eq.type !== "VIM") return false;
+      } else if (type !== "ALL" && eq.type !== type) {
+        return false;
+      }
+      const rec = getRec(eq.key);
+      if (status !== "ALL" && rec.status !== status) return false;
+      if (q && !`${eq.floor} ${eq.id} ${eq.id.replace(/U15/g, "Switch")} ${eq.room} ${eq.typeLabel} ${rec.note}`.toUpperCase().includes(q)) return false;
+      return true;
+    }).sort((a, b) => {
+      const fDiff = FLOORS.indexOf(a.floor) - FLOORS.indexOf(b.floor);
+      if (fDiff !== 0) return fDiff;
+      const orderA = TYPE_SORT_ORDER[a.type] || 99;
+      const orderB = TYPE_SORT_ORDER[b.type] || 99;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.id.replace(/U15/g, "Switch").localeCompare(b.id.replace(/U15/g, "Switch"), "zh-Hant", { numeric: true, sensitivity: "base" });
+    });
+
+    wrap.classList.remove("hidden");
+    $("homeFilterCount").textContent = `找到 ${matches.length} 組`;
+    const showMax = 60;
+    const shown = matches.slice(0, showMax);
+    $("homeSearchResults").innerHTML = shown.map(eq => {
+      const rec = getRec(eq.key);
+      const badgeCls = BADGE_CLASS[rec.status] || "bg-none";
+      const dispId = eq.id.replace(/U15/g, "Switch");
+      return `
+        <article class="eq-card" data-status="${rec.status}" data-home-jump-floor="${eq.floor}" data-home-jump-id="${escapeHtml(dispId)}" style="cursor:pointer;">
+          <div class="eq-head">
+            <div>
+              <div class="eq-id"><span class="tag" style="color:#38bdf8;border-color:#0ea5e9;margin-right:6px;font-size:0.78rem;vertical-align:middle;">${eq.floor}</span>${escapeHtml(dispId)}</div>
+              <div class="eq-tags">
+                <span class="tag">${escapeHtml(eq.room)}</span>
+                <span class="tag">${escapeHtml(eq.typeLabel)}</span>
+              </div>
+            </div>
+            <span class="status-badge ${badgeCls}">${escapeHtml(rec.status)}</span>
+          </div>
+          ${rec.note ? `<div class="note-view">📝 備註：${escapeHtml(rec.note)}</div>` : ""}
+          <div class="eq-meta">
+            <span>人員：${rec.worker ? escapeHtml(rec.worker) : "—"}</span>
+            <span>更新：${rec.updatedAt ? escapeHtml(rec.updatedAt) : "尚未回報"}</span>
+          </div>
+        </article>
+      `;
+    }).join("") + (matches.length > showMax ? `<div style="color:var(--muted);padding:12px;font-size:0.84rem;grid-column:1/-1;">尚有 ${matches.length - showMax} 筆結果未顯示，請輸入更精確的關鍵字或樓層縮小範圍。</div>` : "") || `<div style="color:var(--muted);padding:20px;">沒有符合條件的設備</div>`;
   }
 
   const TRASH_RETENTION_MS = 3 * 24 * 60 * 60 * 1000; // 3 天 (72 小時)
@@ -2353,6 +2465,22 @@
   $("cameraPhotoInput").addEventListener("change", e => handlePhotoFiles(Array.from(e.target.files || []), true));
   $("albumPhotoInput").addEventListener("change", e => handlePhotoFiles(Array.from(e.target.files || []), false));
 
+  $("homeTypeGrid").addEventListener("click", e => {
+    const card = e.target.closest(".home-type-card[data-goto-type]");
+    if (!card) return;
+    const typeKey = card.dataset.gotoType;
+    const cur = $("homeFilterType").value;
+    if (cur === typeKey) {
+      $("homeFilterType").value = "ALL";
+    } else {
+      $("homeFilterType").value = typeKey;
+    }
+    renderHomeOverview();
+    if ($("homeFilterType").value !== "ALL") {
+      $("homeSearchResultsWrap").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+
   $("homeFloorGrid").addEventListener("click", e => {
     const card = e.target.closest(".home-floor-card[data-goto-floor]");
     if (!card) return;
@@ -2421,6 +2549,30 @@
   });
   $("filterStatus").addEventListener("change", () => { renderSummary(); renderList(); });
   $("filterSearch").addEventListener("input", renderList);
+
+  $("homeFilterType").addEventListener("change", renderHomeSearchResults);
+  $("homeFilterStatus").addEventListener("change", renderHomeSearchResults);
+  $("homeFilterSearch").addEventListener("input", renderHomeSearchResults);
+  $("btnHomeClearSearch").addEventListener("click", () => {
+    $("homeFilterType").value = "ALL";
+    $("homeFilterStatus").value = "ALL";
+    $("homeFilterSearch").value = "";
+    renderHomeOverview();
+  });
+  $("homeSearchResults").addEventListener("click", e => {
+    const card = e.target.closest("[data-home-jump-floor]");
+    if (!card) return;
+    const f = card.dataset.homeJumpFloor;
+    const id = card.dataset.homeJumpId || "";
+    pushHistory();
+    currentFloor = f;
+    $("filterRoom").value = "ALL";
+    $("filterType").value = "ALL";
+    $("filterStatus").value = "ALL";
+    $("filterSearch").value = id;
+    renderAll(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 
   $("btnWorkerLogin").addEventListener("click", () => {
     $("loginWorkerSelect").innerHTML = `<option value="">-- 依密碼自動辨識 --</option>` +
