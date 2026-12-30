@@ -437,6 +437,7 @@
   <section class="admin-panel hidden" id="adminPanel">
     <h3>🛠️ 管理者工具列（獨立資料表 defect_tracker）</h3>
     <div class="admin-actions">
+      <button class="btn-warning btn-sm" id="btnSyncFromMain">🔄 同步工進總表（自動比對）</button>
       <button class="btn-success btn-sm" id="btnExportCsv">📥 匯出 CSV 回覆表</button>
       <button class="btn-primary btn-sm" id="btnPrintPdf">🖨️ 列印 / 存 PDF（含改善前後照片）</button>
       <button class="btn-secondary btn-sm" id="btnWorkersModal">👷 管理師傅與密碼</button>
@@ -1350,6 +1351,120 @@
   });
 
   $("aiPromptInput").addEventListener("keydown", e => { if (e.key === "Enter") $("btnAskAiNow").click(); });
+
+  // --- 一鍵同步工進總表 (b5f_tracker -> defect_tracker) ---
+  function isEqDone(records, floor, eqId) {
+    const key = `${floor}__乙區B棟__${eqId}`;
+    const r = records[key];
+    return r && (r.status === "已安裝" || r.status === "已測試通電");
+  }
+
+  $("btnSyncFromMain").addEventListener("click", async () => {
+    if (!db || !fbModule) return showToast("尚未連線 Firebase，無法同步");
+    showToast("正在讀取工進總表進行比對...");
+    try {
+      const mainSnap = await fbModule.getDoc(fbModule.doc(db, "b5f_tracker", "main_state"));
+      if (!mainSnap.exists()) return showToast("找不到工進總表資料");
+      const mainRecords = mainSnap.data().records || {};
+
+      let updatedMain = 0;
+      let updatedSub = 0;
+      const patchRecords = {};
+      const ts = nowStr();
+      const roc = rocDateStr();
+
+      DEFECTS.forEach(d => {
+        const k = `d_${d.id}`;
+        const cur = getRec(d.id);
+        if (cur.status === "複查合格") return; // 已複查合格的不覆蓋
+
+        // 陽極鎖類缺失 (#22, #24-28) 與 #11 保護失效，不自動判定，保留人工確認
+        if (d.cat === "陽極鎖" || d.id === 11) return;
+
+        let changed = false;
+        const nextSubs = { ...(cur.subs || {}) };
+        let nextStatus = cur.status;
+        let nextNote = cur.note;
+        let nextDoneDate = cur.doneDate;
+
+        if (Array.isArray(d.subItems) && d.subItems.length) {
+          let allDone = true;
+          d.subItems.forEach(subId => {
+            if (isEqDone(mainRecords, d.floor, subId)) {
+              if (!nextSubs[subId]) {
+                nextSubs[subId] = true;
+                updatedSub++;
+                changed = true;
+              }
+            } else {
+              allDone = false;
+            }
+          });
+          if (allDone && nextStatus === "待改善") {
+            nextStatus = "已改善/待複查";
+            if (!nextNote) nextNote = "已依工進總表同步：全部安裝完成";
+            if (!nextDoneDate) nextDoneDate = roc;
+            updatedMain++;
+            changed = true;
+          }
+        } else if (d.id === 1 || d.id === 3) {
+          // 2F / 3F 對講機 (無子項展開，檢查 ST + DPI + VIM)
+          const stIds = d.floor === "2F" ? ["ST01","ST02","ST03","ST04","ST05","ST06"] : ["ST01","ST02","ST03","ST04","ST05"];
+          const allCheck = [...stIds, "DPI01","DPI02","DPI03","DPI04","VIM-B1","VIM-B2"];
+          const doneCnt = allCheck.filter(id => isEqDone(mainRecords, d.floor, id)).length;
+          if (doneCnt === allCheck.length && nextStatus === "待改善") {
+            nextStatus = "已改善/待複查";
+            if (!nextNote) nextNote = "已依工進總表同步：全部安裝完成";
+            if (!nextDoneDate) nextDoneDate = roc;
+            updatedMain++;
+            changed = true;
+          }
+        } else if (d.id === 2 || d.id === 4) {
+          // 2F / 3F 攝影機 (檢查 FD + IB)
+          const camIds = d.floor === "2F"
+            ? ["FD01","FD02","FD03","FD04","FD05","IB01","IB02"]
+            : ["FD01","FD02","FD03","FD04","FD05","FD06","IB01","IB02","IB03"];
+          const doneCnt = camIds.filter(id => isEqDone(mainRecords, d.floor, id)).length;
+          if (doneCnt === camIds.length && nextStatus === "待改善") {
+            nextStatus = "已改善/待複查";
+            if (!nextNote) nextNote = "已依工進總表同步：全部安裝完成";
+            if (!nextDoneDate) nextDoneDate = roc;
+            updatedMain++;
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          const nextRec = {
+            ...cur,
+            status: nextStatus,
+            note: nextNote,
+            doneDate: nextDoneDate,
+            subs: nextSubs,
+            worker: "系統同步",
+            updatedAt: ts
+          };
+          state.records[k] = nextRec;
+          patchRecords[k] = nextRec;
+        }
+      });
+
+      if (Object.keys(patchRecords).length === 0) {
+        return showToast("比對完成：目前沒有新的已安裝項目需要同步");
+      }
+
+      saveLocal();
+      renderAll();
+      if (fbDocRef && fbModule) {
+        await fbModule.setDoc(fbDocRef, { records: patchRecords }, { merge: true });
+      }
+      showToast(`同步完成！更新 ${updatedMain} 項主缺失、${updatedSub} 個細項`);
+    } catch (err) {
+      console.error(err);
+      showToast("同步失敗：" + (err?.message || "請確認網路狀態"));
+    }
+  });
+
   initFirebase();
 </script>
 </body>
