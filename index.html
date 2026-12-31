@@ -556,6 +556,7 @@
     <h3>🛠️ 管理者工具列</h3>
     <div class="admin-actions">
       <button class="btn-primary btn-sm" id="btnBatchModal">📦 本層篩選批次更新</button>
+      <button class="btn-success btn-sm" id="btnRecoverByPhoto">🔄 有照片但未安裝 → 恢復已安裝</button>
       <button class="btn-success btn-sm" id="btnExportCsv">📥 匯出本層 CSV</button>
       <button class="btn-secondary btn-sm" id="btnExportJson">💾 備份 JSON</button>
       <button class="btn-secondary btn-sm" id="btnImportJson">📂 還原 JSON</button>
@@ -1568,9 +1569,9 @@
   function getRec(key) {
     const r = state.records[key];
     if (!r) return { status: "未安裝", note: "", worker: "", updatedAt: "", subs: {}, tex: false, el: false };
-    const status = (r.status === "未施工" || r.status === "配管線中" || !STATUSES.includes(r.status))
-      ? "未安裝"
-      : r.status;
+    let status = r.status || "未安裝";
+    if (status === "未施工") status = "未安裝";
+    else if (status === "配管線中") status = "已安裝";
     const subs = { ...(r.subs || {}) };
     if (r.tex && subs["TEX"] === undefined) subs["TEX"] = true;
     if (r.el && subs["EL"] === undefined) subs["EL"] = true;
@@ -1718,7 +1719,11 @@
           state.workers = Array.isArray(data.workers) && data.workers.length ? data.workers : [...DEFAULT_WORKERS];
           state.adminPwd = data.adminPwd || "8888";
           if (cleanupExpiredTrash(false)) {
-            firestore.setDoc(fbDocRef, state).catch(() => {});
+            firestore.setDoc(fbDocRef, {
+              trashItems: state.trashItems,
+              customEquipment: state.customEquipment,
+              deletedEquipment: state.deletedEquipment
+            }, { merge: true }).catch(() => {});
           }
           saveLocal();
         } else {
@@ -1795,12 +1800,16 @@
     }
   }
 
-  async function persistFullState() {
+  async function persistFullState(patch = null) {
     saveLocal();
     renderAll();
     if (fbDocRef && fbModule) {
       try {
-        await fbModule.setDoc(fbDocRef, state);
+        if (patch && typeof patch === "object") {
+          await fbModule.setDoc(fbDocRef, patch, { merge: true });
+        } else {
+          await fbModule.setDoc(fbDocRef, state, { merge: true });
+        }
       } catch (e) {
         showToast("雲端同步失敗，已先儲存於本機");
       }
@@ -2644,13 +2653,44 @@
     const status = $("batchStatusSelect").value;
     const targets = getFiltered();
     const ts = nowStr();
+    const recordPatch = {};
     targets.forEach(eq => {
       const prev = getRec(eq.key);
-      state.records[eq.key] = { ...prev, status, worker: "管理者(批次)", updatedAt: ts };
+      const next = { ...prev, status, worker: "管理者(批次)", updatedAt: ts };
+      state.records[eq.key] = next;
+      recordPatch[eq.key] = next;
     });
     closeModal("batchModal");
-    await persistFullState();
+    await persistFullState({ records: recordPatch });
     showToast(`已批次更新 ${targets.length} 組為「${status}」`);
+  });
+
+  $("btnRecoverByPhoto").addEventListener("click", async () => {
+    if (auth.role !== "admin") return showToast("僅限管理者使用");
+    const scopeEq = currentFloor === "HOME" ? getAllEquipmentWithOverrides() : getFloorEquipment();
+    const scopeName = currentFloor === "HOME" ? "全案" : currentFloor;
+    const targets = scopeEq.filter(eq => {
+      const rec = getRec(eq.key);
+      const photoCnt = (photosMap[eq.key] || []).length;
+      return photoCnt > 0 && rec.status === "未安裝";
+    });
+    if (!targets.length) return showToast(`${scopeName} 目前沒有「有照片但未安裝」的設備`);
+    if (!confirm(`確定要將 ${scopeName} 中共 ${targets.length} 組「有現場照片但狀態為未安裝」的設備，一次恢復為「已安裝」並同步至 Firebase 嗎？`)) return;
+    const ts = nowStr();
+    const recordPatch = {};
+    targets.forEach(eq => {
+      const prev = getRec(eq.key);
+      const next = {
+        ...prev,
+        status: "已安裝",
+        worker: prev.worker || "管理者(依照片恢復)",
+        updatedAt: prev.updatedAt || ts
+      };
+      state.records[eq.key] = next;
+      recordPatch[eq.key] = next;
+    });
+    await persistFullState({ records: recordPatch });
+    showToast(`已恢復 ${targets.length} 組設備為「已安裝」`);
   });
 
   $("btnExportCsv").addEventListener("click", () => {
