@@ -560,6 +560,7 @@
       <button class="btn-success btn-sm" id="btnExportCsv">📥 匯出本層 CSV</button>
       <button class="btn-secondary btn-sm" id="btnExportJson">💾 備份 JSON</button>
       <button class="btn-secondary btn-sm" id="btnImportJson">📂 還原 JSON</button>
+      <button class="btn-primary btn-sm" id="btnBackupHistoryModal">🕒 自動備份紀錄</button>
       <input type="file" id="importFileInput" accept=".json" class="hidden" />
       <button class="btn-primary btn-sm" id="btnAddEqModal">＋ 新增設備</button>
       <button class="btn-secondary btn-sm" id="btnEqConfigModal">⚙️ 管理/修改/刪除設備</button>
@@ -936,6 +937,25 @@
     <div id="aiReplyBox" class="ai-reply hidden"></div>
     <div class="modal-footer">
       <button class="btn-secondary" data-close="aiModal">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Auto Backup History Modal -->
+<div class="modal-backdrop" id="backupHistoryModal">
+  <div class="modal modal-lg">
+    <h2>🕒 系統自動備份紀錄（雲端快照）</h2>
+    <p style="font-size:0.84rem;color:var(--muted);margin-top:0;">
+      系統會自動在以下時機備份一份快照至 Firebase <code>b5f_backups</code>（最多保留最新 5 筆）：<br />
+      1. 每 2 小時自動備份一次　2. 管理者執行<strong>批次更新、恢復、重置</strong>前
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="btn-success btn-sm" id="btnManualSnapshot">📸 立即建立一份雲端快照</button>
+      <button class="btn-secondary btn-sm" id="btnRefreshBackups">↻ 重新整理清單</button>
+    </div>
+    <div id="backupListContainer" style="max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" data-close="backupHistoryModal">關閉</button>
     </div>
   </div>
 </div>
@@ -1751,6 +1771,14 @@
         saveLocalPhotos();
         renderList();
       }, () => {});
+
+      // 每 2 小時自動建立一次雲端備份快照（最多保留 5 筆）
+      setTimeout(() => {
+        ensureIntervalAutoBackup().catch(() => {});
+      }, 2500);
+      setInterval(() => {
+        ensureIntervalAutoBackup().catch(() => {});
+      }, 10 * 60 * 1000);
     } catch (err) {
       console.error(err);
       badge.className = "sync-badge offline";
@@ -1813,6 +1841,114 @@
       } catch (e) {
         showToast("雲端同步失敗，已先儲存於本機");
       }
+    }
+  }
+
+  // --- 系統自動備份功能 (Firebase b5f_backups 集合) ---
+  async function createCloudBackup(reason = "手動備份", isDaily = false) {
+    if (!db || !fbModule) {
+      showToast("尚未連線至 Firebase，無法建立雲端快照");
+      return false;
+    }
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const dateKey = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const docId = isDaily ? `daily_${dateKey}` : `snap_${Date.now()}`;
+    const recCount = Object.keys(state.records || {}).length;
+    const payload = {
+      id: docId,
+      reason,
+      createdAt: nowStr(),
+      createdTs: Date.now(),
+      recordCount: recCount,
+      state: JSON.parse(JSON.stringify(state))
+    };
+    try {
+      const ref = fbModule.doc(db, "b5f_backups", docId);
+      await fbModule.setDoc(ref, payload);
+      if (isDaily) localStorage.setItem("b5f_last_daily_backup", dateKey);
+      // 順便保留最新 5 筆，避免無限增加
+      await pruneOldBackups(5);
+      return true;
+    } catch (e) {
+      console.error("Backup error:", e);
+      return false;
+    }
+  }
+
+  async function ensureIntervalAutoBackup() {
+    if (!db || !fbModule) return;
+    if (!Object.keys(state.records || {}).length) return;
+    const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+    const now = Date.now();
+    const lastLocalTs = Number(localStorage.getItem("b5f_last_auto_backup_ts") || 0);
+    if (now - lastLocalTs < TWO_HOURS_MS) return;
+    try {
+      const col = fbModule.collection(db, "b5f_backups");
+      const snap = await fbModule.getDocs(col);
+      let latestTs = 0;
+      snap.forEach(d => {
+        const ts = d.data()?.createdTs || 0;
+        if (ts > latestTs) latestTs = ts;
+      });
+      if (now - latestTs >= TWO_HOURS_MS) {
+        const ok = await createCloudBackup("每2小時自動備份", false);
+        if (ok) localStorage.setItem("b5f_last_auto_backup_ts", String(now));
+      } else {
+        localStorage.setItem("b5f_last_auto_backup_ts", String(latestTs));
+      }
+    } catch (e) {}
+  }
+
+  async function pruneOldBackups(maxKeep = 5) {
+    if (!db || !fbModule) return;
+    try {
+      const col = fbModule.collection(db, "b5f_backups");
+      const snap = await fbModule.getDocs(col);
+      const list = [];
+      snap.forEach(d => list.push({ id: d.id, ts: d.data()?.createdTs || 0 }));
+      list.sort((a, b) => b.ts - a.ts);
+      if (list.length > maxKeep) {
+        const toDel = list.slice(maxKeep);
+        for (const item of toDel) {
+          await fbModule.deleteDoc(fbModule.doc(db, "b5f_backups", item.id));
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function renderBackupHistoryModal() {
+    const container = $("backupListContainer");
+    if (!db || !fbModule) {
+      container.innerHTML = `<div style="color:#f87171;padding:16px;text-align:center;">尚未連線至 Firebase</div>`;
+      return;
+    }
+    container.innerHTML = `<div style="color:var(--muted);padding:16px;text-align:center;">讀取雲端備份清單中...</div>`;
+    try {
+      const col = fbModule.collection(db, "b5f_backups");
+      const snap = await fbModule.getDocs(col);
+      const list = [];
+      snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      list.sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0));
+      if (!list.length) {
+        container.innerHTML = `<div style="color:var(--muted);padding:16px;text-align:center;">目前尚無雲端備份快照</div>`;
+        return;
+      }
+      container.innerHTML = list.map(b => `
+        <div class="worker-list-item" style="flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <span style="font-size:0.92rem;">${escapeHtml(b.reason || "快照")} <small style="color:#38bdf8;">(${b.recordCount ?? Object.keys(b.state?.records || {}).length} 筆紀錄)</small></span>
+            <small style="color:var(--muted);">時間：${escapeHtml(b.createdAt || "—")} ｜ ID：${escapeHtml(b.id)}</small>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-warning btn-sm" data-restore-backup="${escapeHtml(b.id)}">還原此版</button>
+            <button class="btn-secondary btn-sm" data-download-backup="${escapeHtml(b.id)}">下載 JSON</button>
+          </div>
+        </div>
+      `).join("");
+      window._cachedBackups = Object.fromEntries(list.map(x => [x.id, x]));
+    } catch (e) {
+      container.innerHTML = `<div style="color:#f87171;padding:16px;text-align:center;">讀取失敗：${escapeHtml(e.message)}</div>`;
     }
   }
 
@@ -2660,6 +2796,7 @@
       state.records[eq.key] = next;
       recordPatch[eq.key] = next;
     });
+    await createCloudBackup(`批次更新前(${currentFloor})`, false);
     closeModal("batchModal");
     await persistFullState({ records: recordPatch });
     showToast(`已批次更新 ${targets.length} 組為「${status}」`);
@@ -2689,6 +2826,7 @@
       state.records[eq.key] = next;
       recordPatch[eq.key] = next;
     });
+    await createCloudBackup(`依照片恢復前(${scopeName})`, false);
     await persistFullState({ records: recordPatch });
     showToast(`已恢復 ${targets.length} 組設備為「已安裝」`);
   });
@@ -3049,6 +3187,7 @@
     if ($("resetConfirmInput").value.trim() !== "確認重置") return showToast("請正確輸入「確認重置」");
     const floorEq = getFloorEquipment();
     floorEq.forEach(eq => { delete state.records[eq.key]; });
+    await createCloudBackup(`重置前(${currentFloor})`, false);
     closeModal("resetModal");
     await persistFullState();
     showToast(`已重置 ${currentFloor} 全部 ${floorEq.length} 組設備`);
@@ -3113,6 +3252,59 @@
       }
     } catch (e) {
       box.textContent = "連線失敗，請確認網路狀態或稍後再試。";
+    }
+  });
+
+  $("btnBackupHistoryModal").addEventListener("click", () => {
+    openModal("backupHistoryModal");
+    renderBackupHistoryModal();
+  });
+  $("btnRefreshBackups").addEventListener("click", renderBackupHistoryModal);
+  $("btnManualSnapshot").addEventListener("click", async () => {
+    showToast("正在建立雲端快照...");
+    const ok = await createCloudBackup("管理者手動備份", false);
+    if (ok) {
+      showToast("已建立雲端快照！");
+      renderBackupHistoryModal();
+    } else {
+      showToast("建立快照失敗");
+    }
+  });
+  $("backupListContainer").addEventListener("click", async e => {
+    const restoreBtn = e.target.closest("button[data-restore-backup]");
+    if (restoreBtn) {
+      const id = restoreBtn.dataset.restoreBackup;
+      const b = (window._cachedBackups || {})[id];
+      if (!b || !b.state) return showToast("找不到此備份資料");
+      if (!confirm(`確定要將整個系統還原回「${b.createdAt}（${b.reason}）」的狀態嗎？
+
+（還原前系統會先自動幫你備份目前的狀態）`)) return;
+      await createCloudBackup("還原操作前自動備份", false);
+      state = {
+        records: b.state.records || {},
+        overrides: b.state.overrides || {},
+        customEquipment: Array.isArray(b.state.customEquipment) ? b.state.customEquipment : [],
+        deletedEquipment: Array.isArray(b.state.deletedEquipment) ? b.state.deletedEquipment : [],
+        trashItems: Array.isArray(b.state.trashItems) ? b.state.trashItems : [],
+        subItemsConfig: (b.state.subItemsConfig && typeof b.state.subItemsConfig === "object") ? b.state.subItemsConfig : JSON.parse(JSON.stringify(DEFAULT_SUB_ITEMS)),
+        workers: Array.isArray(b.state.workers) && b.state.workers.length ? b.state.workers : [...DEFAULT_WORKERS],
+        adminPwd: b.state.adminPwd || "8888"
+      };
+      await persistFullState();
+      closeModal("backupHistoryModal");
+      showToast(`已成功還原至 ${b.createdAt} 的快照！`);
+      return;
+    }
+    const dlBtn = e.target.closest("button[data-download-backup]");
+    if (dlBtn) {
+      const id = dlBtn.dataset.downloadBackup;
+      const b = (window._cachedBackups || {})[id];
+      if (!b || !b.state) return;
+      const blob = new Blob([JSON.stringify(b.state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `弱電備份_${id}.json`;
+      a.click();
     }
   });
 
