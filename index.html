@@ -3195,7 +3195,7 @@
 
 
   // --- AI Assistant (index.html) ---
-  function buildAiSummaryText(forLine = false) {
+  function buildAiDataContext(includeAllIssues = true) {
     const scopeEq = currentFloor === "HOME" ? getAllEquipmentWithOverrides() : getFloorEquipment();
     const scopeName = currentFloor === "HOME" ? "全案總覽" : currentFloor;
     let done = 0, tested = 0, issue = 0, none = 0;
@@ -3209,11 +3209,21 @@
       else { none++; }
     });
     const pct = scopeEq.length ? Math.round(done / scopeEq.length * 100) : 0;
-    if (forLine) {
-      return `【弱電工進回報｜${scopeName}】\n日期：${nowStr()}\n總設備：${scopeEq.length} 組\n已完成：${done} 組（${pct}%，含測試通電 ${tested} 組）\n未安裝：${none} 組\n異常/待修：${issue} 組${issueItems.length ? "\n\n⚠️ 異常明細：\n" + issueItems.slice(0, 15).join("\n") : ""}`;
-    }
-    return `專案：ai-business-park 弱電設備進度系統\n範圍：${scopeName}\n統計時間：${nowStr()}\n總數：${scopeEq.length} 組｜已完成(安裝+測試)：${done} 組 (${pct}%)｜未安裝：${none} 組｜異常/待修：${issue} 組${issueItems.length ? "\n異常項目：\n" + issueItems.slice(0, 20).join("\n") : ""}\n\n請幫我整理重點進度、列出優先處理建議，並改寫成適合貼到 LINE 群組的簡短回報文案。`;
+    const list = includeAllIssues ? issueItems : issueItems.slice(0, 20);
+    return {
+      scopeName, total: scopeEq.length, done, tested, issue, none, pct, issueItems,
+      rawText: `專案：ai-business-park 弱電設備進度系統\n範圍：${scopeName}\n統計時間：${nowStr()}\n總數：${scopeEq.length} 組｜已完成(安裝+測試)：${done} 組 (${pct}%)｜未安裝：${none} 組｜異常/待修：${issue} 組${list.length ? "\n異常項目（共 " + list.length + " 筆）：\n" + list.join("\n") : ""}`
+    };
   }
+
+  function buildAiSummaryText(forLine = false) {
+    const ctx = buildAiDataContext(!forLine);
+    if (forLine) {
+      return `【弱電工進回報｜${ctx.scopeName}】\n日期：${nowStr()}\n總設備：${ctx.total} 組\n已完成：${ctx.done} 組（${ctx.pct}%，含測試通電 ${ctx.tested} 組）\n未安裝：${ctx.none} 組\n異常/待修：${ctx.issue} 組${ctx.issueItems.length ? "\n\n⚠️ 異常明細（共 " + ctx.issueItems.length + " 筆）：\n" + ctx.issueItems.join("\n") : ""}`;
+    }
+    return ctx.rawText;
+  }
+
   function openAiModal() {
     $("aiSummaryPreview").textContent = buildAiSummaryText(false);
     $("aiReplyBox").classList.add("hidden");
@@ -3224,7 +3234,7 @@
   if (_hdrAi) _hdrAi.addEventListener("click", openAiModal);
 
   $("btnCopyAiSummary").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(buildAiSummaryText(false)); showToast("已複製摘要！可直接貼給 AI"); }
+    try { await navigator.clipboard.writeText(buildAiSummaryText(false)); showToast("已複製完整摘要與異常清單！"); }
     catch { showToast("複製失敗，請手動選取上方文字"); }
   });
   $("btnCopyLineReport").addEventListener("click", async () => {
@@ -3237,11 +3247,12 @@
     box.classList.remove("hidden");
     box.textContent = "AI 思考中...";
     try {
+      const ctx = buildAiDataContext(true);
       const resp = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt: buildAiSummaryText(false) + "\n\n使用者提問：" + q
+          prompt: `以下是目前弱電工程的即時資料：\n${ctx.rawText}\n\n請嚴格依照「使用者提問」回答，若要求列出明細或表格，請直接完整列出，不要自行改寫成 LINE 進度回報格式。\n\n使用者提問：${q}`
         })
       });
       const data = await resp.json();
